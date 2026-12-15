@@ -7,4 +7,4 @@ const categories = responseText.split(", ");
 
 const templeCategories = new Set<string>(categories);
 
-await clipboardy.write([...templeCategories].map((name) => `'${name}'`).join(",\n"));
+await clipboardy.write([...templeCategories].map((name) => `"${name}"`).join(",\n"));

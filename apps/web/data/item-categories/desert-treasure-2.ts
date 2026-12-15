@@ -28,24 +28,32 @@ export const desertTreasure2: ItemCategory = {
     singleItem({
       name: "Chromium ingot",
       collectionLogCategory: "vardorvis",
-      targetDropSources: ["Vardorvis", "The Whisperer", "Duke Sucellus", "The Leviathan"],
+      targetDropSources: [
+        "Vardorvis#Normal",
+        "The Whisperer#Normal",
+        "Duke Sucellus#Normal",
+        "The Leviathan#Normal",
+      ],
     }),
     singleItem({
       name: "Virtus mask",
       collectionLogCategory: "vardorvis",
+      targetDropSources: ["Vardorvis#Normal"],
     }),
     singleItem({
       name: "Virtus robe top",
       collectionLogCategory: "vardorvis",
+      targetDropSources: ["Vardorvis#Normal"],
     }),
     singleItem({
       name: "Virtus robe bottom",
       collectionLogCategory: "vardorvis",
+      targetDropSources: ["Vardorvis#Normal"],
     }),
     compoundItem({
       name: "Bellator ring",
       requiredItems: [
-        { clogName: "Bellator vestige" },
+        { clogName: "Bellator vestige", targetDropSources: ["The Whisperer#Normal"] },
         { clogName: "Warrior ring", ignorePoints: true },
       ],
       requiredLevels: {
@@ -57,7 +65,7 @@ export const desertTreasure2: ItemCategory = {
     compoundItem({
       name: "Magus ring",
       requiredItems: [
-        { clogName: "Magus vestige" },
+        { clogName: "Magus vestige", targetDropSources: ["Duke Sucellus#Normal"] },
         { clogName: "Seers ring", ignorePoints: true },
       ],
       requiredLevels: {
@@ -69,7 +77,7 @@ export const desertTreasure2: ItemCategory = {
     compoundItem({
       name: "Ultor ring",
       requiredItems: [
-        { clogName: "Ultor vestige" },
+        { clogName: "Ultor vestige", targetDropSources: ["Vardorvis#Normal"] },
         { clogName: "Berserker ring", ignorePoints: true },
       ],
       requiredLevels: {
@@ -81,7 +89,7 @@ export const desertTreasure2: ItemCategory = {
     compoundItem({
       name: "Venator ring",
       requiredItems: [
-        { clogName: "Venator vestige" },
+        { clogName: "Venator vestige", targetDropSources: ["The Leviathan#Normal"] },
         { clogName: "Archers ring", ignorePoints: true },
       ],
       requiredLevels: {
@@ -93,10 +101,10 @@ export const desertTreasure2: ItemCategory = {
     compoundItem({
       name: "Soulreaper axe",
       requiredItems: [
-        { clogName: "Leviathan's lure" },
-        { clogName: "Siren's staff" },
-        { clogName: "Executioner's axe head" },
-        { clogName: "Eye of the Duke" },
+        { clogName: "Leviathan's lure", targetDropSources: ["The Leviathan#Normal"] },
+        { clogName: "Siren's staff", targetDropSources: ["The Whisperer#Normal"] },
+        { clogName: "Executioner's axe head", targetDropSources: ["Vardorvis#Normal"] },
+        { clogName: "Eye of the Duke", targetDropSources: ["Duke Sucellus#Normal"] },
       ],
       requiredLevels: {
         Magic: 75,

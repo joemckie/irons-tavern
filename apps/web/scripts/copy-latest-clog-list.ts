@@ -15,4 +15,4 @@ const data = z
 
 const collectionLogItemNames = new Set<string>(data.map((item) => item.name));
 
-await clipboardy.write([...collectionLogItemNames].map((name) => `'${name}'`).join(",\n"));
+await clipboardy.write([...collectionLogItemNames].map((name) => `"${name}"`).join(",\n"));

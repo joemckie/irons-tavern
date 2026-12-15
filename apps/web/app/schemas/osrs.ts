@@ -1246,7 +1246,7 @@ export const CollectionLogItemName = z.enum([
   "Twisted bow",
   "Twisted buckler",
   "Elder maul",
-  "Dragon sword",
+  "Dragon shortsword",
   "Dragon hunter crossbow",
   "Dinh's bulwark",
   "Ancestral hat",
@@ -1950,6 +1950,10 @@ export const CollectionLogItemName = z.enum([
   "Rondache",
   "Archivist's folio (inert)",
   "Zorya's tome (uncharged)",
+  "Sunken treasure",
+  "Fremennik graceful ornament kit",
+  "Fremennik sail fabric",
+  "Ghostly sail fabric",
 ]);
 
 export type CollectionLogItemName = z.infer<typeof CollectionLogItemName>;
