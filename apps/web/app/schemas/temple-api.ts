@@ -252,6 +252,7 @@ export const TempleOSRSCollectionLogCategory = z.enum([
   "motherlode_mine",
   "my_notes",
   "ocean_encounters",
+  "prison_of_raeun",
   "random_events",
   "revenants",
   "rooftop_agility",
