@@ -52,6 +52,10 @@ export const rewardItemBossNameMap: Record<string, keyof typeof ehbRates> = {
   "Grand Hallowed Coffin": "Hallowed Sepulchre",
   "Zombie Pirate's Locker": "Zombie Pirate Key",
   "Chewed bones": "Mithril dragon",
+  "Vardorvis#Normal": "Vardorvis",
+  "Duke Sucellus#Normal": "Duke Sucellus",
+  "The Whisperer#Normal": "The Whisperer",
+  "The Leviathan#Normal": "The Leviathan",
 };
 
 /**
