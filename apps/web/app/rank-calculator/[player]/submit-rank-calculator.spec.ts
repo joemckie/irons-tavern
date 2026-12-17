@@ -76,7 +76,7 @@ it("passes the requested rank to createRankApplication as expectedRank", async (
   expect(result?.serverError).toBeUndefined();
   expect(result?.data).toEqual({ success: true });
   expect(createRankApplication).toHaveBeenCalledWith(
-    expect.objectContaining({ expectedRank: "Striker", submitterId: mockUUID }),
+    expect.objectContaining({ expectedRank: "Striker", submitterId: mockUUID, source: "User" }),
   );
 });
 

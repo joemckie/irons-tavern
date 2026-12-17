@@ -7,7 +7,11 @@ import { ChannelType, Routes } from "discord-api-types/v10";
 import { isEmpty, pickBy } from "lodash";
 import { ActionError } from "@/app/action-error";
 import type { ItemCategory } from "@/app/schemas/items";
-import type { RankSubmissionDiff, RankSubmissionMetadata } from "@/app/schemas/rank-calculator";
+import type {
+  RankSubmissionDiff,
+  RankSubmissionMetadata,
+  RankSubmissionSource,
+} from "@/app/schemas/rank-calculator";
 import { clientConstants } from "@/config/constants.client";
 import { serverConstants } from "@/config/constants.server";
 import type { Rank } from "@/config/enums";
@@ -38,6 +42,8 @@ export interface CreateRankApplicationInput {
   osrsAccount: OSRSAccount;
   /** Discord ID, saved as `metadata.submittedBy` */
   submitterId: string;
+  /** Whether the user applied themselves or the background job applied for them */
+  source: RankSubmissionSource;
   data: RankSubmissionData;
   diff: RankSubmissionDiff;
   thirdPartyData: ThirdPartyDataFlags;
@@ -59,6 +65,7 @@ export async function createRankApplication({
   em,
   osrsAccount,
   submitterId,
+  source,
   data,
   diff,
   thirdPartyData,
@@ -92,6 +99,10 @@ export async function createRankApplication({
       embeds: [
         {
           title: `${playerName} rank application`,
+          description:
+            source === "Automatic"
+              ? `Submitted automatically on behalf of <@${submitterId}>`
+              : undefined,
           thumbnail: { url: getRankImageUrl(rank, true) },
           fields: [
             { name: "Rank", value: getRankName(rank), inline: true },
@@ -157,6 +168,7 @@ export async function createRankApplication({
       hasWikiSyncData,
       isTempleCollectionLogOutdated,
       automaticApproval: null,
+      source,
     } satisfies RankSubmissionMetadata,
     diff,
   });

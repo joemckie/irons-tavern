@@ -19,8 +19,6 @@ const OSRSAccountSchema = defineEntity({
     rank: p.string().$type<Rank>().nullable(),
     isMobileOnly: p.boolean().default(false),
     isNameInvalid: p.boolean().default(false),
-    // The last rank the user was notified (via Discord DM) that they're eligible for
-    lastNotifiedRank: p.string().$type<Rank>().nullable(),
     user: () => p.manyToOne(User),
     draftRankSubmission: () => p.oneToOne(DraftRankSubmission).mappedBy("osrsAccount").nullable(),
     rankSubmissions: () => p.oneToMany(RankSubmission).mappedBy("osrsAccount"),

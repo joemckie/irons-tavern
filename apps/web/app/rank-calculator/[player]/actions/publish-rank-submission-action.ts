@@ -77,6 +77,7 @@ export const publishRankSubmissionAction = authActionClient
         em,
         osrsAccount,
         submitterId: userId,
+        source: "User",
         data: applyServerOwnedFields(savedData, playerDetails.data),
         diff: submissionDiff,
         thirdPartyData: {

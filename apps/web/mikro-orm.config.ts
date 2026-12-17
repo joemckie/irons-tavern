@@ -6,11 +6,13 @@ import {
 } from "./database/entities/rank-submission.entity";
 import { OSRSAccount } from "./database/entities/osrs-account";
 import { DraftRankSubmission } from "./database/entities/draft-rank-submission.entity";
+import { JobLock } from "./database/entities/job-lock.entity";
 import { PlayerGameMode } from "./database/entities/player-game-mode.entity";
 import { defineConfig } from "@mikro-orm/postgresql";
 import { Migrator } from "@mikro-orm/migrations";
 import { Migration20261110135542_initial } from "./database/migrations/Migration20261110135542_initial";
 import { Migration20261110141116_rank_calculator } from "./database/migrations/Migration20261110141116_rank_calculator";
+import { Migration20261217000000_auto_rank_applications } from "./database/migrations/Migration20261217000000_auto_rank_applications";
 
 export default defineConfig({
   clientUrl: process.env.DATABASE_URL,
@@ -23,10 +25,15 @@ export default defineConfig({
     RankSubmissionDiff,
     DraftRankSubmission,
     PlayerGameMode,
+    JobLock,
   ],
   extensions: [Migrator],
   migrations: {
     path: "./database/migrations",
-    migrationsList: [Migration20261110135542_initial, Migration20261110141116_rank_calculator],
+    migrationsList: [
+      Migration20261110135542_initial,
+      Migration20261110141116_rank_calculator,
+      Migration20261217000000_auto_rank_applications,
+    ],
   },
 });

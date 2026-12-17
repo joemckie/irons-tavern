@@ -31,6 +31,10 @@ export const RankSubmissionStatus = z.enum(["Pending", "Approved", "Rejected"]);
 
 export type RankSubmissionStatus = z.infer<typeof RankSubmissionStatus>;
 
+export const RankSubmissionSource = z.enum(["User", "Automatic"]);
+
+export type RankSubmissionSource = z.infer<typeof RankSubmissionSource>;
+
 export const RankSubmissionMetadata = z.object({
   status: RankSubmissionStatus,
   discordMessageId: z.string(),
@@ -42,6 +46,7 @@ export const RankSubmissionMetadata = z.object({
   isTempleCollectionLogOutdated: z.boolean(),
   hasWikiSyncData: z.boolean(),
   automaticApproval: z.boolean().nullable(),
+  source: RankSubmissionSource,
 });
 
 export type RankSubmissionMetadata = z.infer<typeof RankSubmissionMetadata>;
