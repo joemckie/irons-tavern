@@ -120,7 +120,6 @@ export function RankProgressCard() {
               onClick={() => {
                 void handleToastUpdates(
                   publishRankSubmission({
-                    totalPoints: pointsAwarded,
                     rank,
                   }),
                   { success: "Rank application submitted!" },

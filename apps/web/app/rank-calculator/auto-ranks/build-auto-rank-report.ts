@@ -1,12 +1,8 @@
 import { withRequestContext } from "@/database/db";
 import { OSRSAccount } from "@/database/entities/osrs-account";
-import {
-  fetchItemDropRates,
-  generateRequiredItemList,
-} from "../data-sources/fetch-dropped-item-info";
+import { fetchNotableItems } from "../data-sources/fetch-notable-items";
 import { getCaIdMap } from "../data-sources/fetch-player-details/get-combat-achievement-id-map";
 import { getCombatAchievementTierThresholds } from "../data-sources/fetch-player-details/get-combat-achievement-tier-thresholds";
-import { buildNotableItemList } from "../utils/build-notable-item-list";
 import { AutoRankRow, MatchedAccount, resolveAutoRankRows } from "./auto-rank-report";
 import { fetchTempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { fetchGuildMembers } from "./data-sources/fetch-guild-members";
@@ -56,9 +52,7 @@ export async function buildAutoRankReport(): Promise<AutoRankRow[]> {
       fetchClanMemberList(),
       fetchGuildMembers(),
       fetchMatchedAccounts(),
-      fetchItemDropRates([...generateRequiredItemList()]).then(async (dropRates) =>
-        Object.entries(await buildNotableItemList(dropRates)),
-      ),
+      fetchNotableItems(),
       fetchKnownCombatAchievementIds(),
     ]);
 

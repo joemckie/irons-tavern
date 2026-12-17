@@ -10,11 +10,7 @@ import { clientConstants } from "@/config/constants.client";
 import { discordBotClient } from "@/discord";
 import { withRequestContext } from "@/database/db";
 import { OSRSAccount } from "@/database/entities/osrs-account";
-import {
-  fetchItemDropRates,
-  generateRequiredItemList,
-} from "@/app/rank-calculator/data-sources/fetch-dropped-item-info";
-import { buildNotableItemList } from "@/app/rank-calculator/utils/build-notable-item-list";
+import { fetchNotableItems } from "@/app/rank-calculator/data-sources/fetch-notable-items";
 import { calculatePlayerRank } from "@/app/rank-calculator/utils/calculators/calculate-player-rank";
 import type { EntityManager } from "@mikro-orm/core";
 
@@ -45,8 +41,7 @@ async function checkAutoRank(em: EntityManager, request: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    const dropRates = await fetchItemDropRates([...generateRequiredItemList()]);
-    const items = Object.entries(await buildNotableItemList(dropRates));
+    const items = await fetchNotableItems();
     const { rank } = calculatePlayerRank(playerDetails.data, items);
 
     if (rank !== currentRank) {
