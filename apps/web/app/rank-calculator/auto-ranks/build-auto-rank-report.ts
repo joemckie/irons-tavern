@@ -1,5 +1,6 @@
 import { withRequestContext } from "@/database/db";
 import { OSRSAccount } from "@/database/entities/osrs-account";
+import type { ItemCategory } from "@/app/schemas/items";
 import { fetchNotableItems } from "../data-sources/fetch-notable-items";
 import { getCaIdMap } from "../data-sources/fetch-player-details/get-combat-achievement-id-map";
 import { getPreviouslyEligibleItems } from "../utils/get-previously-eligible-items";
@@ -22,15 +23,18 @@ async function fetchMatchedAccounts(): Promise<MatchedAccount[]> {
       { populate: ["user", "draftRankSubmission", "rankSubmissions"] },
     );
 
-    return accounts.map(({ name, joinDate, rank, user, draftRankSubmission, rankSubmissions }) => ({
-      name,
-      joinDate,
-      rank: rank ?? null,
-      discordId: user.discordId,
-      discordName: user.name,
-      draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
-      previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
-    }));
+    return accounts.map(
+      ({ id, name, joinDate, rank, user, draftRankSubmission, rankSubmissions }) => ({
+        id,
+        name,
+        joinDate,
+        rank: rank ?? null,
+        discordId: user.discordId,
+        discordName: user.name,
+        draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
+        previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
+      }),
+    );
   });
 }
 
@@ -51,7 +55,12 @@ async function fetchKnownCombatAchievementIds() {
   return new Set(Object.keys(caIdMap).map(Number));
 }
 
-export async function buildAutoRankReport(): Promise<AutoRankRow[]> {
+export interface AutoRankReport {
+  rows: AutoRankRow[];
+  notableItems: [string, ItemCategory][];
+}
+
+export async function buildAutoRankReport(): Promise<AutoRankReport> {
   const [temple, clanMembers, guildMembers, accounts, notableItems, knownCombatAchievementIds] =
     await Promise.all([
       fetchTempleGroupData(),
@@ -62,7 +71,7 @@ export async function buildAutoRankReport(): Promise<AutoRankRow[]> {
       fetchKnownCombatAchievementIds(),
     ]);
 
-  return resolveAutoRankRows({
+  const rows = await resolveAutoRankRows({
     temple,
     accounts,
     clanMembers,
@@ -71,4 +80,6 @@ export async function buildAutoRankReport(): Promise<AutoRankRow[]> {
     notableItems,
     knownCombatAchievementIds,
   });
+
+  return { rows, notableItems };
 }

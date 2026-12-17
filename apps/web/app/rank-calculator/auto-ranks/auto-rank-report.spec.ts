@@ -54,6 +54,7 @@ function account(name: string, overrides: Partial<MatchedAccount> = {}): Matched
     name,
     joinDate: new Date("2023-01-01"),
     rank: "Dragon",
+    id: `account-${normaliseRsn(name)}`,
     discordId: `discord-${normaliseRsn(name)}`,
     discordName: `User ${name}`,
     draftRankStructure: null,
@@ -339,11 +340,37 @@ describe("resolveAutoRankRows", () => {
     expect(fromDiscord.totalPoints).toBe(fromExport.totalPoints);
   });
 
-  it("ranks linked members who aren't in the Discord server, without Discord roles", async () => {
+  it("skips a linked account whose Discord user left the server", async () => {
     const row = findRow(await resolve({ guildMembers: [] }), "Iron Tyson");
 
-    expect(row.skipReason).toBeUndefined();
-    expect(row.hasDiscordRoles).toBe(false);
+    expectSkipped(row, "Not in Discord");
+    expect(row).toMatchObject({
+      discordId: "discord-iron tyson",
+      discordName: "User Iron Tyson",
+      discordMatchedBy: "Account",
+      accountId: "account-iron tyson",
+    });
+  });
+
+  it("sets accountId and verified input on calculated linked rows", async () => {
+    const row = findRow(await resolve(), "Iron Tyson");
+
+    expect(row.accountId).toBe("account-iron tyson");
+    expect(row.verified?.isTempleCollectionLogOutdated).toBe(false);
+    expect(row.verified?.input).toMatchObject({ rankStructure: "Standard" });
+  });
+
+  it("leaves accountId unset on nickname matched rows", async () => {
+    const row = findRow(
+      await resolve({
+        accounts: [],
+        guildMembers: [guildMember("tyson-id", { nick: "Iron Tyson" })],
+      }),
+      "Iron Tyson",
+    );
+
+    expect(row.accountId).toBeUndefined();
+    expect(row.verified).toBeDefined();
   });
 
   it("applies the diary bonus from Discord roles", async () => {
@@ -470,6 +497,8 @@ describe("resolveAutoRankRows", () => {
       isRankUp: isRankUp("Helper", expected.rank),
       hasDiscordRoles: true,
       discordMatchedBy: "Account",
+      accountId: "account-iron tyson",
+      verified: { input: verified.input, isTempleCollectionLogOutdated: false },
     });
   });
 

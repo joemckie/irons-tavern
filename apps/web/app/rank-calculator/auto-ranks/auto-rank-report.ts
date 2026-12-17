@@ -17,6 +17,8 @@ import { normaliseRsn } from "./normalise-rsn";
 export { type AutoRankRow, type ClanListMember, type GuildMember } from "./auto-rank-row";
 
 export interface MatchedAccount {
+  /** The `OSRSAccount.id` */
+  id: string;
   name: string;
   joinDate: Date;
   rank: Rank | null;
@@ -144,24 +146,40 @@ export async function resolveAutoRankRows({
         return skip(row, "Ambiguous");
       }
 
+      if (account && !guildMembersById.has(account.discordId)) {
+        return skip(
+          {
+            ...row,
+            discordId: account.discordId,
+            discordName: account.discordName,
+            discordMatchedBy: "Account",
+            accountId: account.id,
+          },
+          "Not in Discord",
+        );
+      }
+
       // A linked account is authoritative; otherwise fall back to an exact, unique nickname
       const guildMember = account
         ? guildMembersById.get(account.discordId)
         : (guildMembersByNickname.get(key) ?? undefined);
-      const discordUser: Pick<AutoRankRow, "discordId" | "discordName" | "discordMatchedBy"> =
-        account
+      const discordUser: Pick<
+        AutoRankRow,
+        "discordId" | "discordName" | "discordMatchedBy" | "accountId"
+      > = account
+        ? {
+            discordId: account.discordId,
+            discordName: account.discordName,
+            discordMatchedBy: "Account",
+            accountId: account.id,
+          }
+        : guildMember
           ? {
-              discordId: account.discordId,
-              discordName: account.discordName,
-              discordMatchedBy: "Account",
+              discordId: guildMember.id,
+              discordName: guildMember.nick ?? undefined,
+              discordMatchedBy: "Nickname",
             }
-          : guildMember
-            ? {
-                discordId: guildMember.id,
-                discordName: guildMember.nick ?? undefined,
-                discordMatchedBy: "Nickname",
-              }
-            : {};
+          : {};
       const knownRow: AutoRankRow = { ...row, ...discordUser, currentRank };
 
       if (account?.draftRankStructure && account.draftRankStructure !== "Standard") {
@@ -224,6 +242,10 @@ export async function resolveAutoRankRows({
           totalPoints,
           isRankUp: isRankUp(currentRank, rank),
           hasDiscordRoles: Boolean(guildMember),
+          verified: {
+            input: verified.input,
+            isTempleCollectionLogOutdated: verified.isTempleCollectionLogOutdated,
+          },
         };
       } catch (error) {
         Sentry.captureException(error, { tags: { rsn } });

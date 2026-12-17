@@ -1,11 +1,13 @@
 import { z } from "zod";
 import type { Rank } from "@/config/enums";
+import type { PlayerRankInput } from "../utils/calculators/calculate-player-rank";
 
 export const SkipReason = z.enum([
   "Missing collection log",
   "Missing Temple stats",
   "Missing join date",
   "Ambiguous",
+  "Not in Discord",
   "Non-standard structure",
   "Missing WikiSync",
   "Staff / non-standard rank",
@@ -28,6 +30,14 @@ export interface AutoRankRow {
   hasDiscordRoles?: boolean;
   /** How the Discord user was found: a linked rank calculator account, or an exact server nickname */
   discordMatchedBy?: "Account" | "Nickname";
+  /** The linked `OSRSAccount.id`. Only set when `discordMatchedBy` is "Account". */
+  accountId?: string;
+  /** Only set on calculated rows */
+  verified?: {
+    input: PlayerRankInput;
+    /** Temple's group collection log count is behind the hiscores count */
+    isTempleCollectionLogOutdated: boolean;
+  };
   skipReason?: SkipReason;
 }
 

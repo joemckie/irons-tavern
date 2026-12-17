@@ -41,6 +41,7 @@ function buildInput(
     em: em as unknown as EntityManager,
     osrsAccount: { name: "Zezima" } as OSRSAccount,
     submitterId: "user-id",
+    source: "User",
     data,
     diff: {
       achievementDiaries: null,
@@ -156,4 +157,46 @@ it("deletes the Discord message when the save fails", async () => {
   expect(deleteMessage).toHaveBeenCalled();
   expect(result.success).toBe(false);
   expect(approveSubmission).not.toHaveBeenCalled();
+});
+
+async function getPostedEmbed() {
+  const [{ request }] = postMessage.mock.calls[0] as [{ request: Request }];
+  const body = (await request.json()) as { embeds: { description?: string }[] };
+
+  return body.embeds[0];
+}
+
+it("saves the submission source", async () => {
+  await createRankApplication(buildInput({ source: "Automatic" }));
+
+  const [, created] = em.create.mock.calls[0] as [unknown, { metadata: { source: string } }];
+
+  expect(created.metadata.source).toBe("Automatic");
+});
+
+it("marks automatic applications in the embed", async () => {
+  await createRankApplication(buildInput({ source: "Automatic" }));
+
+  expect((await getPostedEmbed()).description).toBe(
+    "Submitted automatically on behalf of <@user-id>",
+  );
+});
+
+it("adds no description to user applications", async () => {
+  await createRankApplication(buildInput({ source: "User" }));
+
+  expect((await getPostedEmbed()).description).toBeUndefined();
+});
+
+it("deletes the Discord message and rethrows when thread creation fails", async () => {
+  server.use(
+    http.post(
+      `${baseUrl}${Routes.threads(channelId, messageId)}`,
+      () => new HttpResponse(null, { status: 500 }),
+    ),
+  );
+
+  await expect(createRankApplication(buildInput())).rejects.toThrow();
+  expect(deleteMessage).toHaveBeenCalled();
+  expect(em.create).not.toHaveBeenCalled();
 });

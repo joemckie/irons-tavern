@@ -1,5 +1,5 @@
 import type { AchievementDiaryMap } from "@/app/schemas/rank-calculator";
-import { RankSubmissionStatus } from "@/app/schemas/rank-calculator";
+import { RankSubmissionSource, RankSubmissionStatus } from "@/app/schemas/rank-calculator";
 import type { RankCalculatorSchema } from "@/app/rank-calculator/[player]/submit-rank-calculator-validation";
 import { CombatAchievementTier, TzHaarCape } from "@/app/schemas/osrs";
 import { defineEntity, p } from "@mikro-orm/core";
@@ -25,6 +25,7 @@ const RankSubmissionMetadataSchema = defineEntity({
     isTempleCollectionLogOutdated: p.boolean(),
     hasWikiSyncData: p.boolean(),
     automaticApproval: p.boolean().nullable(),
+    source: p.enum(() => RankSubmissionSource.enum),
   },
 });
 
