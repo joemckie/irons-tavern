@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 
+import * as Sentry from "@sentry/nextjs";
 import { http, HttpResponse } from "msw";
 import { ChannelType, Routes } from "discord-api-types/v10";
 import type { EntityManager } from "@mikro-orm/core";
@@ -18,6 +19,7 @@ import { formatNumber } from "./format-number";
 import { normaliseEntityName } from "./normalise-entity-name";
 import { createRankApplication, type CreateRankApplicationInput } from "./create-rank-application";
 
+jest.mock("@sentry/nextjs");
 jest.mock("../view/[submissionId]/utils/approve-submission");
 
 const baseUrl = clientConstants.discord.baseUrl;
@@ -89,6 +91,10 @@ it("rejects a mismatched expected rank without contacting Discord", async () => 
     ActionError,
   );
   expect(postMessage).not.toHaveBeenCalled();
+  expect(Sentry.captureMessage).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ level: "warning" }),
+  );
 });
 
 it("posts the server-calculated total points in the embed", async () => {
@@ -149,4 +155,5 @@ it("deletes the Discord message when the save fails", async () => {
 
   expect(deleteMessage).toHaveBeenCalled();
   expect(result.success).toBe(false);
+  expect(approveSubmission).not.toHaveBeenCalled();
 });

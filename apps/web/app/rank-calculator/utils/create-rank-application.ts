@@ -26,7 +26,7 @@ import { getRankImageUrl } from "./get-rank-image-url";
 import { getRankName } from "./get-rank-name";
 import { sendDiscordMessage } from "./send-discord-message";
 
-export interface ThirdPartyDataFlags {
+interface ThirdPartyDataFlags {
   hasTemplePlayerStats: boolean;
   hasTempleCollectionLog: boolean;
   hasWikiSyncData: boolean;
@@ -65,7 +65,12 @@ export async function createRankApplication({
   notableItems,
   expectedRank,
 }: CreateRankApplicationInput): Promise<CreateRankApplicationResult> {
-  const { hasTemplePlayerStats, hasTempleCollectionLog, hasWikiSyncData } = thirdPartyData;
+  const {
+    hasTemplePlayerStats,
+    hasTempleCollectionLog,
+    hasWikiSyncData,
+    isTempleCollectionLogOutdated,
+  } = thirdPartyData;
   const { rank, totalPoints } = calculatePlayerRank(data, notableItems);
 
   if (expectedRank && expectedRank !== rank) {
@@ -150,7 +155,7 @@ export async function createRankApplication({
       hasTemplePlayerStats,
       hasTempleCollectionLog,
       hasWikiSyncData,
-      isTempleCollectionLogOutdated: thirdPartyData.isTempleCollectionLogOutdated,
+      isTempleCollectionLogOutdated,
       automaticApproval: null,
     } satisfies RankSubmissionMetadata,
     diff,
