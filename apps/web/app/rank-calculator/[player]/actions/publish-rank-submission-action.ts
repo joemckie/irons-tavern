@@ -1,27 +1,14 @@
 "use server";
 
 import { z } from "zod";
-import { formatNumber } from "@/app/rank-calculator/utils/format-number";
-import { randomUUID } from "crypto";
-import { sendDiscordMessage } from "@/app/rank-calculator/utils/send-discord-message";
-import { clientConstants } from "@/config/constants.client";
-import { serverConstants } from "@/config/constants.server";
-import { format } from "date-fns";
 import { initORM } from "@/database/db";
 import { DraftRankSubmission } from "@/database/entities/draft-rank-submission.entity";
-import { RankSubmission } from "@/database/entities/rank-submission.entity";
 import { authActionClient } from "@/app/safe-action";
-import {
-  AchievementDiaryMap,
-  RankSubmissionDiff,
-  RankSubmissionMetadata,
-} from "@/app/schemas/rank-calculator";
-import { discordBotClient } from "@/discord";
-import { ChannelType, Routes } from "discord-api-types/v10";
+import { AchievementDiaryMap, RankSubmissionDiff } from "@/app/schemas/rank-calculator";
 import { Rank } from "@/config/enums";
 import { PlayerName } from "@/app/schemas/player";
 import { ActionError } from "@/app/action-error";
-import { isEmpty, pickBy } from "lodash";
+import { pickBy } from "lodash";
 import { CombatAchievementTier, DiaryLocation, DiaryTier } from "@/app/schemas/osrs";
 import { itemList } from "@/data/item-list";
 import {
@@ -30,14 +17,10 @@ import {
   isQuestItem,
   Item,
 } from "@/app/schemas/items";
-import * as Sentry from "@sentry/nextjs";
-import { calculateScaling } from "../../utils/calculators/calculate-scaling";
-import { formatPercentage } from "../../utils/format-percentage";
-import { getRankName } from "../../utils/get-rank-name";
-import { getRankImageUrl } from "../../utils/get-rank-image-url";
 import { fetchPlayerDetails } from "../../data-sources/fetch-player-details/fetch-player-details";
+import { fetchNotableItems } from "../../data-sources/fetch-notable-items";
 import { normaliseEntityName } from "../../utils/normalise-entity-name";
-import { approveSubmission } from "../../view/[submissionId]/utils/approve-submission";
+import { createRankApplication } from "../../utils/create-rank-application";
 
 export const publishRankSubmissionAction = authActionClient
   .metadata({ actionName: "publish-rank-submission" })
@@ -45,12 +28,12 @@ export const publishRankSubmissionAction = authActionClient
     Rank.optional(),
     PlayerName,
   ])
-  .inputSchema(z.object({ rank: Rank, totalPoints: z.number().nonnegative() }))
+  .inputSchema(z.object({ rank: Rank }))
   .action(
     async ({
       ctx: { userId },
       bindArgsParsedInputs: [currentRank, playerName],
-      parsedInput: { totalPoints, rank },
+      parsedInput: { rank },
     }) => {
       if (rank === currentRank) {
         throw new ActionError("You already have this rank!");
@@ -81,7 +64,6 @@ export const publishRankSubmissionAction = authActionClient
           collectionLogCount,
           collectionLogTotal,
           totalLevel,
-          joinDate,
           hasTemplePlayerStats,
           hasTempleCollectionLog,
           hasWikiSyncData,
@@ -98,68 +80,6 @@ export const publishRankSubmissionAction = authActionClient
         throw new ActionError(
           "The in-game collection log has been updated since your last save. Please refresh the page and try again.",
         );
-      }
-
-      const { channelId } = serverConstants.discord;
-      const submissionId = randomUUID();
-      const { id: discordMessageId } = await sendDiscordMessage(
-        {
-          embeds: [
-            {
-              title: `${playerName} rank application`,
-              thumbnail: { url: getRankImageUrl(rank, true) },
-              fields: [
-                { name: "Rank", value: getRankName(rank), inline: true },
-                {
-                  name: "Rank structure",
-                  value: savedData.rankStructure,
-                  inline: true,
-                },
-                {
-                  name: "Total points",
-                  value: formatNumber(totalPoints),
-                  inline: true,
-                },
-                {
-                  name: "Join date",
-                  value: format(joinDate, "dd MMM yyyy"),
-                  inline: true,
-                },
-                {
-                  name: "Scaling",
-                  value: formatPercentage(calculateScaling(joinDate)),
-                  inline: true,
-                },
-                { name: "User", value: `<@${userId}>`, inline: true },
-                {
-                  name: "View link",
-                  value: `[Click to view submission](${clientConstants.publicUrl}/rank-calculator/view/${submissionId})`,
-                },
-              ],
-            },
-          ],
-        },
-        channelId,
-      );
-
-      await discordBotClient.post(Routes.threads(channelId, discordMessageId), {
-        body: {
-          name: `${playerName} - ${getRankName(rank)}`,
-          type: ChannelType.PublicThread,
-        },
-      });
-
-      try {
-        await discordBotClient.put(Routes.threadMembers(discordMessageId, userId));
-      } catch (error) {
-        try {
-          // If the user can't be added to the thread, send a comment that mentions them instead
-          await sendDiscordMessage({ content: `<@${userId}>` }, discordMessageId);
-        } catch {
-          // Adding the user to the thread is not critical to the process,
-          // so if both attempts fail, just capture the exception and continue.
-          Sentry.captureException(error);
-        }
       }
 
       const itemMap = Object.values(itemList)
@@ -245,56 +165,22 @@ export const publishRankSubmissionAction = authActionClient
           hasTemplePlayerStats && hasMaxCape !== savedData.hasMaxCape ? !!hasMaxCape : null,
       } satisfies RankSubmissionDiff;
 
-      const isAutoApprovalAvailable =
-        savedData.rankStructure === "Standard" &&
-        hasTempleCollectionLog &&
-        hasWikiSyncData &&
-        hasTemplePlayerStats &&
-        isEmpty(pickBy(submissionDiff, (val) => !isEmpty(val)));
-
-      em.create(RankSubmission, {
-        id: submissionId,
+      const result = await createRankApplication({
+        em,
         osrsAccount,
+        submitterId: userId,
         data: savedData,
-        metadata: {
-          discordMessageId,
-          status: "Pending",
-          submittedBy: userId,
-          submittedAt: new Date(),
-          actionedBy: null,
+        diff: submissionDiff,
+        thirdPartyData: {
           hasTemplePlayerStats,
           hasTempleCollectionLog,
           hasWikiSyncData,
           isTempleCollectionLogOutdated,
-          automaticApproval: null,
-        } satisfies RankSubmissionMetadata,
-        diff: submissionDiff,
+        },
+        notableItems: await fetchNotableItems(),
+        expectedRank: rank,
       });
 
-      try {
-        await em.flush();
-      } catch (error) {
-        Sentry.captureException(error);
-
-        await discordBotClient.delete(Routes.channelMessage(channelId, discordMessageId));
-
-        return { success: false };
-      }
-
-      if (isAutoApprovalAvailable) {
-        try {
-          await approveSubmission({
-            rank,
-            submissionId,
-            isAutomatic: true,
-          });
-        } catch (error) {
-          // If auto-approval fails, it can still be manually approved later,
-          // so we just log the error and continue.
-          Sentry.captureException(error);
-        }
-      }
-
-      return { success: true };
+      return { success: result.success };
     },
   );

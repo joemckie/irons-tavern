@@ -24,7 +24,7 @@ export function RankCalculatorNavigationActions({
   const { isValid, isDirty, isSubmitting } = useFormState<RankCalculatorSchema>();
   const [, startResetTransition] = useTransition();
   const [, startDeleteDialogTransition] = useTransition();
-  const { pointsAwarded: totalPoints, rank } = useRankCalculator();
+  const { rank } = useRankCalculator();
   const { playerName, rank: currentRank } = useCurrentPlayer();
   const [isDeleteSubmissionDataDialogOpen, setIsDeleteSubmissionDataDialogOpen] = useState(false);
   const { executeAsync: publishRankSubmission } = useAction(
@@ -75,7 +75,6 @@ export function RankCalculatorNavigationActions({
 
                 void handleToastUpdates(
                   publishRankSubmission({
-                    totalPoints,
                     rank,
                   }),
                   { success: "Rank application submitted!" },
