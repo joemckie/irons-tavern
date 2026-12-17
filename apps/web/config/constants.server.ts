@@ -13,7 +13,7 @@ const ServerConfigSchema = z.object({
     privateGroup: z.string(),
   }),
   databaseUrl: z.url(),
-  cronSecret: z.string().min(1).optional(),
+  cronSecret: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   discord: z.object({
     token: z.string(),
     guildId: z.string(),

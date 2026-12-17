@@ -56,6 +56,10 @@ function request(query = "", token: string | null = "test-cron-secret") {
   });
 }
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   withMonitor.mockImplementation((_name, callback) => callback());
@@ -97,15 +101,15 @@ it("returns 401 with the wrong token", async () => {
 });
 
 it("returns 401 when CRON_SECRET is not configured", async () => {
-  const replaced = jest.replaceProperty(serverConstants, "cronSecret", undefined);
+  jest.replaceProperty(serverConstants, "cronSecret", undefined);
   expect((await GET(request("", "undefined"))).status).toBe(401);
-  replaced.restore();
 });
 
 it("returns 409 when another run holds the lock", async () => {
   jest.mocked(withJobLock).mockResolvedValue({ acquired: false });
   const response = await GET(request());
   expect(response.status).toBe(409);
+  expect(buildAutoRankReport).not.toHaveBeenCalled();
   expect(await response.json()).toEqual({ success: false, reason: "Already running" });
 });
 
@@ -132,6 +136,10 @@ it("creates nothing and alerts when the limit is exceeded", async () => {
   expect(await response.json()).toMatchObject({
     success: false,
     reason: "Limit exceeded",
+    eligible: [
+      { rsn: "a", rank: "Rune" },
+      { rsn: "b", rank: "Rune" },
+    ],
     skipped: [],
   });
   expect(captureMessage).toHaveBeenCalledWith(
@@ -139,6 +147,29 @@ it("creates nothing and alerts when the limit is exceeded", async () => {
     "error",
   );
   expect(createRankApplication).not.toHaveBeenCalled();
+});
+
+it("does not alert when a dry run exceeds the limit", async () => {
+  const response = await GET(request("?max=1&dry_run=true"));
+  expect(await response.json()).toMatchObject({ success: false, reason: "Limit exceeded" });
+  expect(captureMessage).not.toHaveBeenCalled();
+});
+
+it("reports a failed save as failed", async () => {
+  jest.mocked(createRankApplication).mockResolvedValueOnce({
+    success: false,
+    submissionId: "s",
+    rank: "Rune",
+    totalPoints: 1,
+    autoApproved: false,
+  });
+  const body = (await (await GET(request())).json()) as { failed: unknown; created: unknown[] };
+  expect(body.failed).toEqual([{ rsn: "a", error: "Save failed" }]);
+  expect(body.created).toHaveLength(1);
+  expect(captureMessage).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ tags: { rsn: "a" } }),
+  );
 });
 
 it("creates applications and reports each outcome", async () => {
@@ -194,4 +225,5 @@ it("returns 500 and creates nothing when the report fails", async () => {
 
 it("returns 400 for an invalid max", async () => {
   expect((await GET(request("?max=0"))).status).toBe(400);
+  expect((await GET(request("?max=abc"))).status).toBe(400);
 });

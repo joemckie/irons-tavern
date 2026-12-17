@@ -63,7 +63,8 @@ async function submitCandidate(
 
 export async function GET(request: NextRequest) {
   const { cronSecret } = serverConstants;
-  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  const authorization = request.headers.get("authorization");
+  if (!cronSecret || authorization !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ success: false }, { status: 401 });
   }
 
@@ -88,13 +89,20 @@ export async function GET(request: NextRequest) {
     const { candidates, skipped, limitExceeded } = selectAutoRankApplications(rows, history, limit);
 
     if (limitExceeded) {
-      Sentry.captureMessage(
-        `${JOB_NAME}: ${candidates.length} eligible members exceeds the limit of ${limit}`,
-        "error",
-      );
+      if (!dryRun) {
+        Sentry.captureMessage(
+          `${JOB_NAME}: ${candidates.length} eligible members exceeds the limit of ${limit}`,
+          "error",
+        );
+      }
       return {
         status: 200,
-        body: { success: false, reason: "Limit exceeded", eligible: candidates.length, skipped },
+        body: {
+          success: false,
+          reason: "Limit exceeded",
+          eligible: candidates.map(({ rsn, calculatedRank }) => ({ rsn, rank: calculatedRank })),
+          skipped,
+        },
       };
     }
 
@@ -118,7 +126,15 @@ export async function GET(request: NextRequest) {
 
     for (const candidate of candidates) {
       try {
-        const { rank, autoApproved } = await submitCandidate(candidate, notableItems);
+        const { success, rank, autoApproved } = await submitCandidate(candidate, notableItems);
+        if (!success) {
+          Sentry.captureMessage(`${JOB_NAME}: failed to save application`, {
+            level: "error",
+            tags: { rsn: candidate.rsn },
+          });
+          failed.push({ rsn: candidate.rsn, error: "Save failed" });
+          continue;
+        }
         created.push({ rsn: candidate.rsn, rank, autoApproved });
       } catch (error) {
         Sentry.captureException(error, { tags: { rsn: candidate.rsn } });
