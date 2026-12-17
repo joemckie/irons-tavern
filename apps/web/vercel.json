@@ -7,6 +7,10 @@
     {
       "path": "/api/check-player?player=ztrezzysiron&check_method=datapoint",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/submit-auto-ranks",
+      "schedule": "0 6 * * *"
     }
   ]
 }
