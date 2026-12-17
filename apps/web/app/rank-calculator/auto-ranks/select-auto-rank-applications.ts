@@ -56,7 +56,7 @@ function getSkipReason(
   calculatedRank: Rank,
   history: ApplicationHistory | null | undefined,
 ): ApplicationSkipReason | undefined {
-  if (row.discordMatchedBy !== "Account" || !row.accountId) {
+  if (row.discordMatchedBy !== "Account" || !row.accountId || !row.discordId) {
     return "Not linked";
   }
   if (!history) {
@@ -101,16 +101,10 @@ export function selectAutoRankApplications(
       continue;
     }
 
-    // getSkipReason guarantees accountId; discordId is required for a candidate
-    if (!row.accountId || !row.discordId) {
-      skipped.push({ rsn: row.rsn, reason: "Not linked" });
-      continue;
-    }
-
     candidates.push({
       ...row,
-      accountId: row.accountId,
-      discordId: row.discordId,
+      accountId: row.accountId!,
+      discordId: row.discordId!,
       calculatedRank,
       verified,
     });

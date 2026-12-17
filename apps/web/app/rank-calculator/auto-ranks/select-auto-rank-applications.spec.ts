@@ -75,6 +75,13 @@ describe("selectAutoRankApplications", () => {
       history({ accountRank: "Knight" }),
     ],
     ["Rank already held", {}, history({ accountRank: "Administrator" })],
+    ["Rank already held", { currentRank: "Knight", calculatedRank: "Expert" }, history()],
+    [
+      "Rank already held",
+      { currentRank: "Helper", calculatedRank: "Expert" },
+      history({ accountRank: "Knight" }),
+    ],
+    ["Not linked", { discordId: undefined }, history()],
   ])("skips with %s", (reason, rowOverrides, entry) => {
     const result = select([row(rowOverrides)], entry);
 
