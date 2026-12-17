@@ -21,6 +21,7 @@ import { fetchPlayerDetails } from "../../data-sources/fetch-player-details/fetc
 import { fetchNotableItems } from "../../data-sources/fetch-notable-items";
 import { normaliseEntityName } from "../../utils/normalise-entity-name";
 import { createRankApplication } from "../../utils/create-rank-application";
+import { applyServerOwnedFields } from "../../utils/apply-server-owned-fields";
 
 export const publishRankSubmissionAction = authActionClient
   .metadata({ actionName: "publish-rank-submission" })
@@ -169,7 +170,7 @@ export const publishRankSubmissionAction = authActionClient
         em,
         osrsAccount,
         submitterId: userId,
-        data: savedData,
+        data: applyServerOwnedFields(savedData, playerDetails.data),
         diff: submissionDiff,
         thirdPartyData: {
           hasTemplePlayerStats,
