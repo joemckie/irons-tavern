@@ -2,9 +2,11 @@ import type { PlayerRankInput } from "../utils/calculators/calculate-player-rank
 import type { AutoRankRow } from "./auto-rank-row";
 import {
   type ApplicationHistory,
-  type ApplicationSkipReason,
+  type AutoRankApplicationSelection,
   selectAutoRankApplications,
 } from "./select-auto-rank-applications";
+
+type ApplicationSkipReason = AutoRankApplicationSelection["skipped"][number]["reason"];
 
 const verified = {
   input: {} as PlayerRankInput,
@@ -89,6 +91,51 @@ describe("selectAutoRankApplications", () => {
     expect(result.skipped).toEqual([{ rsn: "Player", reason }]);
   });
 
+  it("skips a rank-up when its Discord user has several linked accounts", () => {
+    const rows = [
+      row({ rsn: "Main", accountId: "account-1", discordId: "shared" }),
+      row({ rsn: "Alt", accountId: "account-2", discordId: "shared", isRankUp: false }),
+    ];
+
+    const result = select(rows);
+
+    expect(result.candidates).toEqual([]);
+    expect(result.skipped).toEqual([{ rsn: "Main", reason: "Multiple linked accounts" }]);
+  });
+
+  it("does not skip users whose Discord IDs are unrelated", () => {
+    const rows = [
+      row({ rsn: "One", accountId: "account-1", discordId: "discord-1" }),
+      row({ rsn: "Two", accountId: "account-2", discordId: "discord-2" }),
+    ];
+
+    const result = selectAutoRankApplications(
+      rows,
+      new Map([
+        ["account-1", history()],
+        ["account-2", history()],
+      ]),
+      25,
+    );
+
+    expect(result.candidates).toHaveLength(2);
+    expect(result.skipped).toEqual([]);
+  });
+
+  it("selects when linked accounts are only matched another way", () => {
+    const rows = [
+      row({ rsn: "Main", discordId: "shared" }),
+      row({
+        rsn: "Alt",
+        accountId: "account-2",
+        discordId: "shared",
+        discordMatchedBy: "Nickname",
+      }),
+    ];
+
+    expect(select(rows).candidates).toHaveLength(1);
+  });
+
   it("selects when the latest submission was for a lower rank", () => {
     const result = select([row()], history({ latestStandardSubmissionRank: "Striker" }));
 
@@ -98,7 +145,7 @@ describe("selectAutoRankApplications", () => {
   it("flags the limit only when candidates exceed it", () => {
     const build = (count: number) => {
       const rows = Array.from({ length: count }, (_, i) =>
-        row({ rsn: `P${i}`, accountId: `a${i}` }),
+        row({ rsn: `P${i}`, accountId: `a${i}`, discordId: `d${i}` }),
       );
       const map = new Map(rows.map((r) => [r.accountId!, history()]));
       return selectAutoRankApplications(rows, map, 25);

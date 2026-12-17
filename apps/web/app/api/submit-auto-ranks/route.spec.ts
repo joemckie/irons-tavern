@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 
+import type { UUID } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { NextRequest } from "next/server";
 import { serverConstants } from "@/config/constants.server";
@@ -80,7 +81,7 @@ beforeEach(() => {
   );
   jest.mocked(createRankApplication).mockResolvedValue({
     success: true,
-    submissionId: "s",
+    submissionId: "s" as UUID,
     rank: "Rune",
     totalPoints: 1,
     autoApproved: true,
@@ -158,7 +159,7 @@ it("does not alert when a dry run exceeds the limit", async () => {
 it("reports a failed save as failed", async () => {
   jest.mocked(createRankApplication).mockResolvedValueOnce({
     success: false,
-    submissionId: "s",
+    submissionId: "s" as UUID,
     rank: "Rune",
     totalPoints: 1,
     autoApproved: false,
@@ -192,6 +193,7 @@ it("creates applications and reports each outcome", async () => {
   expect(createRankApplication).toHaveBeenCalledWith(
     expect.objectContaining({
       source: "Automatic",
+      expectedRank: "Rune",
       submitterId: "discord-a",
       data: { totalLevel: 2000, playerName: "Account Name", proofLink: null },
       thirdPartyData: {

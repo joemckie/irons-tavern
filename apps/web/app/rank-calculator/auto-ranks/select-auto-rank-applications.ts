@@ -10,8 +10,9 @@ export interface ApplicationHistory {
   latestStandardSubmissionRank: Rank | null;
 }
 
-export type ApplicationSkipReason =
+type ApplicationSkipReason =
   | "Not linked"
+  | "Multiple linked accounts"
   | "History unavailable"
   | "Pending application"
   | "Already applied"
@@ -55,9 +56,13 @@ function getSkipReason(
   row: AutoRankRow,
   calculatedRank: Rank,
   history: ApplicationHistory | null | undefined,
+  hasMultipleLinkedAccounts: boolean,
 ): ApplicationSkipReason | undefined {
   if (row.discordMatchedBy !== "Account" || !row.accountId || !row.discordId) {
     return "Not linked";
+  }
+  if (hasMultipleLinkedAccounts) {
+    return "Multiple linked accounts";
   }
   if (!history) {
     return "History unavailable";
@@ -85,6 +90,13 @@ export function selectAutoRankApplications(
   const candidates: AutoRankApplicationCandidate[] = [];
   const skipped: AutoRankApplicationSelection["skipped"] = [];
 
+  const accountLinkCounts = new Map<string, number>();
+  for (const { discordMatchedBy, discordId } of rows) {
+    if (discordMatchedBy === "Account" && discordId) {
+      accountLinkCounts.set(discordId, (accountLinkCounts.get(discordId) ?? 0) + 1);
+    }
+  }
+
   for (const row of rows) {
     const { calculatedRank, verified } = row;
     if (!row.isRankUp || !calculatedRank || !verified) {
@@ -95,6 +107,7 @@ export function selectAutoRankApplications(
       row,
       calculatedRank,
       row.accountId ? history.get(row.accountId) : undefined,
+      (accountLinkCounts.get(row.discordId ?? "") ?? 0) > 1,
     );
     if (reason) {
       skipped.push({ rsn: row.rsn, reason });

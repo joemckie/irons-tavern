@@ -57,6 +57,7 @@ async function submitCandidate(
       },
       notableItems,
       source: "Automatic",
+      expectedRank: candidate.calculatedRank,
     });
   });
 }

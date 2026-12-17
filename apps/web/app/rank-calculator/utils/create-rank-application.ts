@@ -61,6 +61,15 @@ export interface CreateRankApplicationResult {
   autoApproved: boolean;
 }
 
+/** Best effort: a failed delete is reported rather than thrown */
+async function deleteDiscordMessage(channelId: string, messageId: string) {
+  try {
+    await discordBotClient.delete(Routes.channelMessage(channelId, messageId));
+  } catch (error) {
+    Sentry.captureException(error);
+  }
+}
+
 export async function createRankApplication({
   em,
   osrsAccount,
@@ -126,26 +135,6 @@ export async function createRankApplication({
     channelId,
   );
 
-  await discordBotClient.post(Routes.threads(channelId, discordMessageId), {
-    body: {
-      name: `${playerName} - ${getRankName(rank)}`,
-      type: ChannelType.PublicThread,
-    },
-  });
-
-  try {
-    await discordBotClient.put(Routes.threadMembers(discordMessageId, submitterId));
-  } catch (error) {
-    try {
-      // If the user can't be added to the thread, send a comment that mentions them instead
-      await sendDiscordMessage({ content: `<@${submitterId}>` }, discordMessageId);
-    } catch {
-      // Adding the user to the thread is not critical to the process,
-      // so if both attempts fail, just capture the exception and continue.
-      Sentry.captureException(error);
-    }
-  }
-
   const isAutoApprovalAvailable =
     data.rankStructure === "Standard" &&
     hasTempleCollectionLog &&
@@ -153,34 +142,59 @@ export async function createRankApplication({
     hasTemplePlayerStats &&
     isEmpty(pickBy(diff, (val) => !isEmpty(val)));
 
-  em.create(RankSubmission, {
-    id: submissionId,
-    osrsAccount,
-    data,
-    metadata: {
-      discordMessageId,
-      status: "Pending",
-      submittedBy: submitterId,
-      submittedAt: new Date(),
-      actionedBy: null,
-      hasTemplePlayerStats,
-      hasTempleCollectionLog,
-      hasWikiSyncData,
-      isTempleCollectionLogOutdated,
-      automaticApproval: null,
-      source,
-    } satisfies RankSubmissionMetadata,
-    diff,
-  });
-
   try {
-    await em.flush();
+    await discordBotClient.post(Routes.threads(channelId, discordMessageId), {
+      body: {
+        name: `${playerName} - ${getRankName(rank)}`,
+        type: ChannelType.PublicThread,
+      },
+    });
+
+    try {
+      await discordBotClient.put(Routes.threadMembers(discordMessageId, submitterId));
+    } catch (error) {
+      try {
+        // If the user can't be added to the thread, send a comment that mentions them instead
+        await sendDiscordMessage({ content: `<@${submitterId}>` }, discordMessageId);
+      } catch {
+        // Adding the user to the thread is not critical to the process,
+        // so if both attempts fail, just capture the exception and continue.
+        Sentry.captureException(error);
+      }
+    }
+
+    em.create(RankSubmission, {
+      id: submissionId,
+      osrsAccount,
+      data,
+      metadata: {
+        discordMessageId,
+        status: "Pending",
+        submittedBy: submitterId,
+        submittedAt: new Date(),
+        actionedBy: null,
+        hasTemplePlayerStats,
+        hasTempleCollectionLog,
+        hasWikiSyncData,
+        isTempleCollectionLogOutdated,
+        automaticApproval: null,
+        source,
+      } satisfies RankSubmissionMetadata,
+      diff,
+    });
+
+    try {
+      await em.flush();
+    } catch (error) {
+      Sentry.captureException(error);
+      await deleteDiscordMessage(channelId, discordMessageId);
+
+      return { success: false, submissionId, rank, totalPoints, autoApproved: false };
+    }
   } catch (error) {
-    Sentry.captureException(error);
-
-    await discordBotClient.delete(Routes.channelMessage(channelId, discordMessageId));
-
-    return { success: false, submissionId, rank, totalPoints, autoApproved: false };
+    // Don't leave an orphaned post that the daily job would duplicate
+    await deleteDiscordMessage(channelId, discordMessageId);
+    throw error;
   }
 
   let autoApproved = false;

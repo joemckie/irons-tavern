@@ -187,3 +187,16 @@ it("adds no description to user applications", async () => {
 
   expect((await getPostedEmbed()).description).toBeUndefined();
 });
+
+it("deletes the Discord message and rethrows when thread creation fails", async () => {
+  server.use(
+    http.post(
+      `${baseUrl}${Routes.threads(channelId, messageId)}`,
+      () => new HttpResponse(null, { status: 500 }),
+    ),
+  );
+
+  await expect(createRankApplication(buildInput())).rejects.toThrow();
+  expect(deleteMessage).toHaveBeenCalled();
+  expect(em.create).not.toHaveBeenCalled();
+});

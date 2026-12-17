@@ -14,6 +14,7 @@ const JobLockSchema = defineEntity({
   },
 });
 
+/** @internal */
 export class JobLock extends JobLockSchema.class {}
 
 JobLockSchema.setClass(JobLock);

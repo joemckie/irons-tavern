@@ -11,6 +11,7 @@ import type { ApplicationHistory } from "../select-auto-rank-applications";
  * Summarises an account's rank submissions for deciding whether to apply for a rank automatically.
  *
  * @returns `null` if the latest Standard submission's rank can't be recalculated
+ * @internal
  */
 export function summariseApplicationHistory(
   account: { rank: Rank | null; submissions: Pick<RankSubmission, "data" | "metadata">[] },
