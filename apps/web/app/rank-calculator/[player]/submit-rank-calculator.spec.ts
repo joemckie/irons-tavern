@@ -25,7 +25,7 @@ jest.mock("../data-sources/fetch-player-details/fetch-player-details", () => ({
   fetchPlayerDetails: jest.fn(),
 }));
 
-const em = { findOne: jest.fn() };
+const em = { findOne: jest.fn(), find: jest.fn() };
 const draft = {
   osrsAccount: { name: "Zezima" },
   data: { ...earlyGamePlayer, collectionLogTotal: 1000, playerName: "Zezima", proofLink: null },
@@ -58,6 +58,7 @@ beforeEach(() => {
 
   jest.mocked(initORM).mockResolvedValue({ em } as never);
   em.findOne.mockReset().mockResolvedValue(draft);
+  em.find.mockReset().mockResolvedValue([]);
   jest
     .mocked(fetchPlayerDetails)
     .mockReset()

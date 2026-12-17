@@ -2,6 +2,7 @@ import { withRequestContext } from "@/database/db";
 import { OSRSAccount } from "@/database/entities/osrs-account";
 import { fetchNotableItems } from "../data-sources/fetch-notable-items";
 import { getCaIdMap } from "../data-sources/fetch-player-details/get-combat-achievement-id-map";
+import { getPreviouslyEligibleItems } from "../utils/get-previously-eligible-items";
 import { getCombatAchievementTierThresholds } from "../data-sources/fetch-player-details/get-combat-achievement-tier-thresholds";
 import { AutoRankRow, MatchedAccount, resolveAutoRankRows } from "./auto-rank-report";
 import { fetchTempleGroupData } from "./data-sources/fetch-temple-group-data";
@@ -15,15 +16,20 @@ import { fetchWikiSyncData } from "./data-sources/fetch-wikisync-data";
  */
 async function fetchMatchedAccounts(): Promise<MatchedAccount[]> {
   return withRequestContext(async (em) => {
-    const accounts = await em.find(OSRSAccount, {}, { populate: ["user", "draftRankSubmission"] });
+    const accounts = await em.find(
+      OSRSAccount,
+      {},
+      { populate: ["user", "draftRankSubmission", "rankSubmissions"] },
+    );
 
-    return accounts.map(({ name, joinDate, rank, user, draftRankSubmission }) => ({
+    return accounts.map(({ name, joinDate, rank, user, draftRankSubmission, rankSubmissions }) => ({
       name,
       joinDate,
       rank: rank ?? null,
       discordId: user.discordId,
       discordName: user.name,
       draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
+      previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
     }));
   });
 }
