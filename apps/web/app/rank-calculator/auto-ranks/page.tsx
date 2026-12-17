@@ -16,7 +16,8 @@ export const instant = false;
 export const maxDuration = 300;
 
 async function AutoRankReport() {
-  const rows = sortAutoRankRows(await buildAutoRankReport());
+  const { rows: reportRows } = await buildAutoRankReport();
+  const rows = sortAutoRankRows(reportRows);
   const summary = Object.entries(summariseAutoRankRows(rows)).filter(([, count]) => count > 0);
 
   return (

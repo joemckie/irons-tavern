@@ -187,6 +187,22 @@ describe("buildVerifiedRankInput", () => {
     expect(outdatedLog.collectionLogCount).toBe(917);
   });
 
+  it("flags an outdated Temple collection log", async () => {
+    const outdated = await buildVerifiedRankInput(
+      buildArgs({
+        collectionLogMember: { ...ironTysonLog, total_collections_finished: 10 },
+        memberInfo: {
+          ...memberlist["Iron Tyson"],
+          bosses: { ...memberlist["Iron Tyson"].bosses, Collections: 12 },
+        },
+      }),
+    );
+    const current = await buildVerifiedRankInput(buildArgs());
+
+    expect(outdated).toMatchObject({ success: true, isTempleCollectionLogOutdated: true });
+    expect(current).toMatchObject({ success: true, isTempleCollectionLogOutdated: false });
+  });
+
   it("uses the group collection log total and the account's join date", async () => {
     const input = await buildInput({ collectionLogTotal: 1700 });
 

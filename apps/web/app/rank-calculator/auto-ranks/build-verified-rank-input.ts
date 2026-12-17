@@ -11,7 +11,11 @@ import { calculateTavernDiaryTierMultipliers } from "../utils/calculators/calcul
 import { deriveVerifiedAchievements } from "../data-sources/fetch-player-details/utils/derive-verified-achievements";
 
 export type VerifiedRankInputResult =
-  | { success: true; input: PlayerRankInput }
+  | {
+      success: true;
+      input: PlayerRankInput;
+      isTempleCollectionLogOutdated: boolean;
+    }
   | { success: false; reason: "Missing Temple stats" };
 
 interface VerifiedRankInputSources {
@@ -134,6 +138,8 @@ export async function buildVerifiedRankInput({
 
   return {
     success: true,
+    isTempleCollectionLogOutdated:
+      collectionLogMember.total_collections_finished < (bosses.Collections ?? 0),
     input: {
       joinDate,
       collectionLogTotal,
