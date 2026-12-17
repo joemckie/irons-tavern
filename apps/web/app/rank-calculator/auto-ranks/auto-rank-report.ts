@@ -23,6 +23,7 @@ export interface MatchedAccount {
   discordId: string;
   discordName: string;
   draftRankStructure: RankStructure | null;
+  previouslyEligibleItems: Set<string>;
 }
 
 // WikiSync rate limits bursts (429s seen at 10 concurrent requests)
@@ -208,6 +209,7 @@ export async function resolveAutoRankRows({
           joinDate,
           // Discord is optional: without roles, no Tavern Diary bonus is applied
           discordRoles: guildMember?.roles ?? new Set(),
+          previouslyEligibleItems: account?.previouslyEligibleItems ?? new Set(),
         });
 
         if (!verified.success) {

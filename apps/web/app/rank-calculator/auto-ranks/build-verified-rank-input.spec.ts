@@ -34,6 +34,7 @@ function buildArgs(
     wikiSyncData,
     joinDate,
     discordRoles: new Set(),
+    previouslyEligibleItems: new Set(),
     ...overrides,
   };
 }
@@ -51,6 +52,22 @@ async function buildInput(overrides: Partial<Parameters<typeof buildVerifiedRank
 describe("buildVerifiedRankInput", () => {
   beforeEach(() => {
     server.use(combatAchievementHandler(wikiSyncData.combat_achievements));
+  });
+
+  it("adds previously eligible items WikiSync no longer supports", async () => {
+    const incompleteQuests = {
+      ...wikiSyncData,
+      quests: Object.fromEntries(Object.keys(wikiSyncData.quests).map((quest) => [quest, 0])),
+    };
+
+    const without = await buildInput({ wikiSyncData: incompleteQuests });
+    const withPrevious = await buildInput({
+      wikiSyncData: incompleteQuests,
+      previouslyEligibleItems: new Set(["quest cape"]),
+    });
+
+    expect(without.acquiredItems["quest cape"]).toBeUndefined();
+    expect(withPrevious.acquiredItems["quest cape"]).toBe(true);
   });
 
   it("maps Temple stats using the member's primary EHP/EHB keys", async () => {

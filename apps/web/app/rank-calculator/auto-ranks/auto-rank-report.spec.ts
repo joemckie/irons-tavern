@@ -57,6 +57,7 @@ function account(name: string, overrides: Partial<MatchedAccount> = {}): Matched
     discordId: `discord-${normaliseRsn(name)}`,
     discordName: `User ${name}`,
     draftRankStructure: null,
+    previouslyEligibleItems: new Set(),
     ...overrides,
   };
 }
@@ -235,6 +236,28 @@ describe("resolveAutoRankRows", () => {
     const rows = await resolve({ accounts: [], clanMembers: [] });
 
     expectSkipped(findRow(rows, "Iron Tyson"), "Missing join date");
+  });
+
+  it("scores previously eligible items for linked accounts", async () => {
+    const incompleteQuests = {
+      ...wikiSyncData,
+      quests: Object.fromEntries(Object.keys(wikiSyncData.quests).map((quest) => [quest, 0])),
+    };
+    const questCapeItems: [string, ItemCategory][] = [
+      ...notableItems,
+      ["Miscellaneous", { items: [{ image: "", name: "Quest cape", points: 400 }] }],
+    ];
+    const resolveWith = (previouslyEligibleItems: Set<string>) =>
+      resolve({
+        accounts: [account("Iron Tyson", { previouslyEligibleItems })],
+        fetchWikiSync: () => Promise.resolve(incompleteQuests),
+        notableItems: questCapeItems,
+      });
+
+    const without = findRow(await resolveWith(new Set()), "Iron Tyson");
+    const withPrevious = findRow(await resolveWith(new Set(["quest cape"])), "Iron Tyson");
+
+    expect(withPrevious.totalPoints).toBeGreaterThan(without.totalPoints ?? Infinity);
   });
 
   it("matches unlinked members to Discord by their exact nickname", async () => {
@@ -428,6 +451,7 @@ describe("resolveAutoRankRows", () => {
       wikiSyncData,
       joinDate,
       discordRoles: new Set(),
+      previouslyEligibleItems: new Set(),
     });
 
     if (!verified.success) {

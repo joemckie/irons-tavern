@@ -1,4 +1,5 @@
 import "core-js/actual/set/intersection";
+import "core-js/actual/set/union";
 import { itemList } from "@/data/item-list";
 import { CollectionLogAcquiredItemMap, WikiSyncResponse } from "@/app/schemas/wiki";
 import { GroupCollectionLogMember, MemberInfo } from "@/app/schemas/temple-api";
@@ -25,6 +26,8 @@ interface VerifiedRankInputSources {
   /** From `OSRSAccount.joinDate` */
   joinDate: Date;
   discordRoles: Set<string>;
+  /** Permanently eligible items from approved submissions, which WikiSync may no longer show */
+  previouslyEligibleItems: Set<string>;
 }
 
 const emptyAchievementDiaries = {
@@ -82,6 +85,7 @@ export async function buildVerifiedRankInput({
   wikiSyncData,
   joinDate,
   discordRoles,
+  previouslyEligibleItems,
 }: VerifiedRankInputSources): Promise<VerifiedRankInputResult> {
   const totalLevel = skills?.Overall_level;
   const ehp = primaryEhp && verifiableEhpKeys.has(primaryEhp) ? skills?.[primaryEhp] : undefined;
@@ -112,9 +116,11 @@ export async function buildVerifiedRankInput({
       .map(({ name }) => normaliseEntityName(name)),
   );
 
-  // Mirrors fetchPlayerDetails, without merging in any previously saved items
+  // Mirrors fetchPlayerDetails, merging in only permanently eligible items from approved submissions
   const acquiredItemsMap = [
-    ...new Set(acquiredItems).intersection(allCurrentNotableItemNames),
+    ...new Set(acquiredItems)
+      .union(previouslyEligibleItems)
+      .intersection(allCurrentNotableItemNames),
   ].reduce<Record<string, boolean>>(
     (acc, val) => ({
       ...acc,
