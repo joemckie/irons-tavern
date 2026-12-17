@@ -13,6 +13,7 @@ const ServerConfigSchema = z.object({
     privateGroup: z.string(),
   }),
   databaseUrl: z.url(),
+  cronSecret: z.string().min(1).optional(),
   discord: z.object({
     token: z.string(),
     guildId: z.string(),
@@ -32,6 +33,7 @@ export const serverConstants = ServerConfigSchema.parse({
     privateGroup: process.env.TEMPLE_PRIVATE_GROUP,
   },
   databaseUrl: process.env.DATABASE_URL,
+  cronSecret: process.env.CRON_SECRET,
   discord: {
     token: process.env.DISCORD_TOKEN,
     guildId: process.env.DISCORD_GUILD_ID,
