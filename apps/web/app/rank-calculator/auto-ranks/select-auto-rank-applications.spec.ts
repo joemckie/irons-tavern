@@ -77,7 +77,6 @@ describe("selectAutoRankApplications", () => {
       { currentRank: "Expert", calculatedRank: "Knight" },
       history({ accountRank: "Knight" }),
     ],
-    ["Rank already held", {}, history({ accountRank: "Administrator" })],
     ["Rank already held", { currentRank: "Knight", calculatedRank: "Expert" }, history()],
     [
       "Rank already held",
@@ -89,8 +88,33 @@ describe("selectAutoRankApplications", () => {
     const result = select([row(rowOverrides)], entry);
 
     expect(result.candidates).toEqual([]);
-    expect(result.skipped).toEqual([{ rsn: "Player", reason }]);
+    expect(result.skipped).toEqual([expect.objectContaining({ rsn: "Player", reason })]);
   });
+
+  it("shows the in-game, account and calculated ranks when the rank is already held", () => {
+    const result = select(
+      [row({ currentRank: "Knight", calculatedRank: "Paladin" })],
+      history({ accountRank: "Legend" }),
+    );
+
+    expect(result.skipped).toEqual([
+      {
+        rsn: "Player",
+        reason: "Rank already held",
+        ranks: { inGame: "Knight", account: "Legend", calculated: "Paladin" },
+      },
+    ]);
+  });
+
+  it.each(["Administrator", "Opal"] as const)(
+    "ignores an account rank of %s, which isn't a Standard rank",
+    (accountRank) => {
+      const result = select([row()], history({ accountRank }));
+
+      expect(result.candidates).toHaveLength(1);
+      expect(result.skipped).toEqual([]);
+    },
+  );
 
   it("skips a rank-up when its Discord user has several linked accounts", () => {
     const rows = [
