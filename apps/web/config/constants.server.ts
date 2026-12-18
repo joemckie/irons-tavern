@@ -35,6 +35,7 @@ export const serverConstants = ServerConfigSchema.parse({
   },
   databaseUrl: process.env.DATABASE_URL,
   cronSecret: process.env.CRON_SECRET,
+  discordBotSecret: process.env.DISCORD_BOT_SECRET,
   discord: {
     token: process.env.DISCORD_TOKEN,
     guildId: process.env.DISCORD_GUILD_ID,
