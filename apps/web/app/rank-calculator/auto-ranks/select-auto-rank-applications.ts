@@ -18,25 +18,28 @@ type ApplicationSkipReason =
 export type AutoRankApplicationCandidate = AutoRankRow &
   Required<Pick<AutoRankRow, "accountId" | "discordId" | "calculatedRank" | "verified">>;
 
+interface SkippedApplication {
+  rsn: string;
+  reason: ApplicationSkipReason;
+  /** Set for "Rank already held", so the response shows which rank blocked the application */
+  ranks?: { inGame: Rank | null; account: Rank | null; calculated: Rank };
+}
+
 export interface AutoRankApplicationSelection {
   candidates: AutoRankApplicationCandidate[];
-  skipped: { rsn: string; reason: ApplicationSkipReason }[];
+  skipped: SkippedApplication[];
   /** `candidates.length > limit` */
   limitExceeded: boolean;
 }
 
 /**
- * Whether `held` is at least `target`. A held rank that isn't a Standard rank (e.g. staff)
- * counts as at least any rank.
+ * Whether `held` is a Standard rank at least as high as `target`. Any other held rank (e.g. from
+ * another rank structure) doesn't count, as it says nothing about the Standard ladder.
  */
 function isAtLeast(held: Rank | null | undefined, target: Rank): boolean {
-  if (!held) {
-    return false;
-  }
-
   const parsedHeld = StandardRank.safeParse(held);
   if (!parsedHeld.success) {
-    return true;
+    return false;
   }
 
   const parsedTarget = StandardRank.safeParse(target);
@@ -104,7 +107,19 @@ export function selectAutoRankApplications(
       (accountLinkCounts.get(row.discordId ?? "") ?? 0) > 1,
     );
     if (reason) {
-      skipped.push({ rsn: row.rsn, reason });
+      skipped.push(
+        reason === "Rank already held"
+          ? {
+              rsn: row.rsn,
+              reason,
+              ranks: {
+                inGame: row.currentRank ?? null,
+                account: history.get(row.accountId!)?.accountRank ?? null,
+                calculated: calculatedRank,
+              },
+            }
+          : { rsn: row.rsn, reason },
+      );
       continue;
     }
 
