@@ -54,6 +54,7 @@ export const publishRankSubmissionAction = authActionClient
           collectionLogTotal,
           hasTemplePlayerStats,
           hasTempleCollectionLog,
+          hasRuneProfileCollectionLog,
           hasWikiSyncData,
           isTempleCollectionLogOutdated,
         },
@@ -83,6 +84,7 @@ export const publishRankSubmissionAction = authActionClient
         thirdPartyData: {
           hasTemplePlayerStats,
           hasTempleCollectionLog,
+          hasRuneProfileCollectionLog,
           hasWikiSyncData,
           isTempleCollectionLogOutdated,
         },

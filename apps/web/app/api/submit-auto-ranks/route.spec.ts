@@ -199,6 +199,7 @@ it("creates applications and reports each outcome", async () => {
       thirdPartyData: {
         hasTemplePlayerStats: true,
         hasTempleCollectionLog: true,
+        hasRuneProfileCollectionLog: false,
         hasWikiSyncData: true,
         isTempleCollectionLogOutdated: false,
       },

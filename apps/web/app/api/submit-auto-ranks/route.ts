@@ -52,6 +52,7 @@ async function submitCandidate(
       thirdPartyData: {
         hasTemplePlayerStats: true,
         hasTempleCollectionLog: true,
+        hasRuneProfileCollectionLog: false,
         hasWikiSyncData: true,
         isTempleCollectionLogOutdated: verified.isTempleCollectionLogOutdated,
       },

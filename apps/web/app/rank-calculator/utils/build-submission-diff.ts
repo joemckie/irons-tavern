@@ -25,6 +25,7 @@ export function buildSubmissionDiff({
     totalLevel,
     hasTemplePlayerStats,
     hasTempleCollectionLog,
+    hasRuneProfileCollectionLog,
     hasWikiSyncData,
     tzhaarCape,
     hasBloodTorva,
@@ -38,6 +39,8 @@ export function buildSubmissionDiff({
   playerDetails: PlayerDetailsResponse;
   previouslyEligibleItems: Set<string>;
 }): RankSubmissionDiff {
+  const hasCollectionLog = hasTempleCollectionLog || hasRuneProfileCollectionLog;
+
   const itemMap = Object.values(itemList)
     .flatMap(({ items }) => items)
     .reduce<Record<string, Item>>(
@@ -82,7 +85,7 @@ export function buildSubmissionDiff({
               ),
             )
           : []),
-        ...(hasTempleCollectionLog
+        ...(hasCollectionLog
           ? z.array(z.string()).parse(
               Object.values(
                 pickBy(Object.keys(savedData.acquiredItems), (key) => {
@@ -108,11 +111,11 @@ export function buildSubmissionDiff({
         ? collectionLogCount
         : null,
     totalLevel: hasTemplePlayerStats && totalLevel < savedData.totalLevel ? totalLevel : null,
-    tzhaarCape: hasTempleCollectionLog && tzhaarCape !== savedData.tzhaarCape ? tzhaarCape : null,
+    tzhaarCape: hasCollectionLog && tzhaarCape !== savedData.tzhaarCape ? tzhaarCape : null,
     hasBloodTorva:
       hasWikiSyncData && hasBloodTorva !== savedData.hasBloodTorva ? !!hasBloodTorva : null,
     hasDizanasQuiver:
-      hasTempleCollectionLog && hasDizanasQuiver !== savedData.hasDizanasQuiver
+      hasCollectionLog && hasDizanasQuiver !== savedData.hasDizanasQuiver
         ? !!hasDizanasQuiver
         : null,
     hasAchievementDiaryCape:

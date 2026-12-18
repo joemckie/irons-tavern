@@ -20,7 +20,7 @@ interface FormWrapperProps {
   formData: Omit<RankCalculatorSchema, "rank" | "points">;
   currentRank?: Rank;
   warnings: {
-    templeCollectionLogNotFound: boolean;
+    collectionLogNotFound: boolean;
     templeCollectionLogOutdated: boolean;
     wikiSyncNotFound: boolean;
   };
@@ -65,9 +65,9 @@ export function FormWrapper({ formData, currentRank, warnings, itemList }: FormW
       });
     }
 
-    if (warnings.templeCollectionLogNotFound) {
+    if (warnings.collectionLogNotFound) {
       toast.warning(
-        "Please install the TempleOSRS RuneLite plugin to enable automatic notable item tracking!",
+        "Please install either the TempleOSRS or RuneProfile plugin to enable automatic notable item tracking!",
         { autoClose: false },
       );
     }
@@ -80,7 +80,7 @@ export function FormWrapper({ formData, currentRank, warnings, itemList }: FormW
     }
   }, [
     warnings.templeCollectionLogOutdated,
-    warnings.templeCollectionLogNotFound,
+    warnings.collectionLogNotFound,
     warnings.wikiSyncNotFound,
   ]);
 

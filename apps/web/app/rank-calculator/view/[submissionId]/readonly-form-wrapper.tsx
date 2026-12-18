@@ -83,6 +83,7 @@ export function ReadonlyFormWrapper({
         isModerator={isModerator}
         hasTemplePlayerStats={submissionMetadata.hasTemplePlayerStats}
         hasTempleCollectionLog={submissionMetadata.hasTempleCollectionLog}
+        hasRuneProfileCollectionLog={submissionMetadata.hasRuneProfileCollectionLog}
         hasWikiSyncData={submissionMetadata.hasWikiSyncData}
         actionedByUsername={actionedByUsername}
         isTempleCollectionLogOutdated={submissionMetadata.isTempleCollectionLogOutdated}

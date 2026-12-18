@@ -46,6 +46,7 @@ export default async function RankCalculatorPage({
     hasWikiSyncData,
     hasThirdPartyData,
     hasTempleCollectionLog,
+    hasRuneProfileCollectionLog,
     isTempleCollectionLogOutdated,
     isMobileOnly,
     ...formData
@@ -62,7 +63,8 @@ export default async function RankCalculatorPage({
       formData={formData}
       currentRank={currentRank}
       warnings={{
-        templeCollectionLogNotFound: !isMobileOnly && !hasTempleCollectionLog,
+        collectionLogNotFound:
+          !isMobileOnly && !hasTempleCollectionLog && !hasRuneProfileCollectionLog,
         templeCollectionLogOutdated: !isMobileOnly && isTempleCollectionLogOutdated,
         wikiSyncNotFound: !isMobileOnly && !hasWikiSyncData,
       }}
