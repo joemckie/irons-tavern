@@ -240,13 +240,13 @@ describe("resolveAutoRankRows", () => {
   });
 
   it("skips members claimed by more than one account", async () => {
-    const accounts = [account("Iron Tyson"), account("iron_tyson", { discordId: "someone-else" })];
+    const accounts = [account("Iron Tyson"), account("IRON TYSON", { discordId: "someone-else" })];
 
     expectSkipped(findRow(await resolve({ accounts }), "Iron Tyson"), "Ambiguous");
   });
 
   it("keeps the clan export rank on ambiguous members", async () => {
-    const accounts = [account("Iron Tyson"), account("iron_tyson", { discordId: "someone-else" })];
+    const accounts = [account("Iron Tyson"), account("IRON TYSON", { discordId: "someone-else" })];
     const row = findRow(await resolve({ accounts }), "Iron Tyson");
 
     expect(row.currentRank).toBe("Rune");
@@ -373,7 +373,20 @@ describe("resolveAutoRankRows", () => {
     expect(row.discordId).toBe("tyson-id");
   });
 
+  it.each(["Iron Tyson (Tyson)", "Iron Tyson(main)", "iron tyson (he/him) "])(
+    "matches a nickname with an aside, %j",
+    async (nick) => {
+      const row = findRow(
+        await resolve({ accounts: [], guildMembers: [guildMember("tyson-id", { nick })] }),
+        "Iron Tyson",
+      );
+
+      expect(row).toMatchObject({ discordId: "tyson-id", discordMatchedBy: "Nickname" });
+    },
+  );
+
   it.each([
+    ["an aside before the RSN", [guildMember("a", { nick: "(Tyson) Iron Tyson" })]],
     ["a partial nickname", [guildMember("a", { nick: "Iron Tyson | Main" })]],
     [
       "a nickname shared by two members",
@@ -462,13 +475,34 @@ describe("resolveAutoRankRows", () => {
     expectSkipped(findRow(rows, "Uim Fixture"), "Missing Temple stats");
   });
 
-  it("matches accounts regardless of case, spaces, underscores and hyphens", async () => {
-    const accounts = [account("iron_tyson"), account("UIM-FIXTURE")];
+  it("matches accounts regardless of case", async () => {
+    const accounts = [account("IRON TYSON"), account("uim fixture")];
     const rows = await resolve({ accounts });
 
-    expect(findRow(rows, "Iron Tyson").skipReason).toBeUndefined();
-    expect(findRow(rows, "Iron Tyson").discordId).toBe("discord-iron tyson");
-    expect(findRow(rows, "Uim Fixture").skipReason).toBeUndefined();
+    expect(findRow(rows, "Iron Tyson")).toMatchObject({
+      discordId: "discord-iron tyson",
+      discordMatchedBy: "Account",
+    });
+    expect(findRow(rows, "Uim Fixture").discordMatchedBy).toBe("Account");
+  });
+
+  it.each(["iron_tyson", "Iron-Tyson", "IronTyson"])(
+    "doesn't match an account named %s, which is a different RSN",
+    async (name) => {
+      const row = findRow(await resolve({ accounts: [account(name)] }), "Iron Tyson");
+
+      expect(row.accountId).toBeUndefined();
+      expect(row.discordMatchedBy).not.toBe("Account");
+    },
+  );
+
+  it("matches accounts to the clan export's name", async () => {
+    const rows = await resolve({
+      accounts: [account("iron_tyson")],
+      clanMembers: [clanMember("iron_tyson")],
+    });
+
+    expect(findRow(rows, "Iron Tyson").discordMatchedBy).toBe("Account");
   });
 
   it("treats no draft as Standard", async () => {
@@ -576,9 +610,9 @@ describe("resolveAutoRankRows", () => {
   it("fetches WikiSync using the account's RSN", async () => {
     const fetchWikiSync = jest.fn((_rsn: string) => Promise.resolve(wikiSyncData));
 
-    await resolve({ accounts: [account("iron_tyson")], fetchWikiSync });
+    await resolve({ accounts: [account("iron TYSON")], fetchWikiSync });
 
-    expect(fetchWikiSync).toHaveBeenCalledWith("iron_tyson");
+    expect(fetchWikiSync).toHaveBeenCalledWith("iron TYSON");
   });
 
   it("marks only the failing member as Error", async () => {

@@ -79,7 +79,23 @@ function indexClanMembers(clanMembers: ClanListMember[]) {
 }
 
 /**
+ * Matches an account name to an RSN. Only case is ignored, as with the `osrs_account.name`
+ * column: spaces, underscores and hyphens make different names.
+ */
+function accountNameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/**
+ * Removes a trailing aside from a nickname, e.g. "Iron Tyson (Tyson)" -> "Iron Tyson".
+ */
+function stripNicknameAside(nick: string): string {
+  return nick.replace(/\s*\([^()]*\)\s*$/, "");
+}
+
+/**
  * Indexes guild members by nickname, leaving out any nickname shared by more than one member.
+ * Nicknames may be "<rsn>" or "<rsn> (aside)".
  */
 function indexGuildMembersByNickname(guildMembers: GuildMember[]) {
   const byNickname = new Map<string, GuildMember | null>();
@@ -89,7 +105,7 @@ function indexGuildMembersByNickname(guildMembers: GuildMember[]) {
       continue;
     }
 
-    const key = normaliseRsn(member.nick);
+    const key = normaliseRsn(stripNicknameAside(member.nick));
 
     byNickname.set(key, byNickname.has(key) ? null : member);
   }
@@ -99,7 +115,7 @@ function indexGuildMembersByNickname(guildMembers: GuildMember[]) {
 
 function groupAccountsByRsn(accounts: MatchedAccount[]) {
   return accounts.reduce((acc, account) => {
-    const key = normaliseRsn(account.name);
+    const key = accountNameKey(account.name);
 
     acc.set(key, [...(acc.get(key) ?? []), account]);
 
@@ -159,9 +175,11 @@ export async function resolveAutoRankRows({
     groupMembers,
     wikiSyncConcurrency,
     async ({ key, rsn, memberInfo, collectionLogMember }): Promise<AutoRankRow> => {
-      const matches = accountsByRsn.get(key) ?? [];
-      const [account] = matches;
       const clanMember = clanMembersByRsn.get(key);
+      // Accounts are matched to the in-game name from the clan export, or Temple's when the
+      // member isn't in it
+      const matches = accountsByRsn.get(accountNameKey(clanMember?.rsn ?? rsn)) ?? [];
+      const [account] = matches;
       const currentRank =
         clanMember?.rank ?? (matches.length === 1 ? (account?.rank ?? undefined) : undefined);
       const row: AutoRankRow = { rsn, currentRank };

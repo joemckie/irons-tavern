@@ -20,8 +20,7 @@ import { serverConstants } from "@/config/constants.server";
 import { fetchWikiSyncData } from "./data-sources/fetch-wikisync-data";
 
 /**
- * Loads every linked account. RSNs are matched in memory with `normaliseRsn`,
- * as the database only matches case-insensitively, not across spaces, underscores and hyphens.
+ * Loads every linked account, to be matched to RSNs in memory.
  */
 async function fetchMatchedAccounts(): Promise<MatchedAccount[]> {
   return withRequestContext(async (em) => {
