@@ -85,9 +85,7 @@ export async function GET(request: NextRequest) {
     const accountIds = rows.flatMap((row) =>
       row.isRankUp && row.accountId ? [row.accountId] : [],
     );
-    const history = await withRequestContext((em) =>
-      fetchApplicationHistory(em, accountIds, notableItems),
-    );
+    const history = await withRequestContext((em) => fetchApplicationHistory(em, accountIds));
 
     const { candidates, skipped, limitExceeded } = selectAutoRankApplications(rows, history, limit);
 

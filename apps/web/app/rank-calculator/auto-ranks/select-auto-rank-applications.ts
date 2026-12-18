@@ -6,8 +6,6 @@ export interface ApplicationHistory {
   /** `OSRSAccount.rank` */
   accountRank: Rank | null;
   hasPendingSubmission: boolean;
-  /** Recalculated rank of the latest Standard submission */
-  latestStandardSubmissionRank: Rank | null;
 }
 
 type ApplicationSkipReason =
@@ -15,7 +13,6 @@ type ApplicationSkipReason =
   | "Multiple linked accounts"
   | "History unavailable"
   | "Pending application"
-  | "Already applied"
   | "Rank already held";
 
 export type AutoRankApplicationCandidate = AutoRankRow &
@@ -55,7 +52,7 @@ function isAtLeast(held: Rank | null | undefined, target: Rank): boolean {
 function getSkipReason(
   row: AutoRankRow,
   calculatedRank: Rank,
-  history: ApplicationHistory | null | undefined,
+  history: ApplicationHistory | undefined,
   hasMultipleLinkedAccounts: boolean,
 ): ApplicationSkipReason | undefined {
   if (row.discordMatchedBy !== "Account" || !row.accountId || !row.discordId) {
@@ -70,9 +67,6 @@ function getSkipReason(
   if (history.hasPendingSubmission) {
     return "Pending application";
   }
-  if (isAtLeast(history.latestStandardSubmissionRank, calculatedRank)) {
-    return "Already applied";
-  }
   if (
     isAtLeast(row.currentRank, calculatedRank) ||
     isAtLeast(history.accountRank, calculatedRank)
@@ -84,7 +78,7 @@ function getSkipReason(
 
 export function selectAutoRankApplications(
   rows: AutoRankRow[],
-  history: Map<string, ApplicationHistory | null>,
+  history: Map<string, ApplicationHistory>,
   limit: number,
 ): AutoRankApplicationSelection {
   const candidates: AutoRankApplicationCandidate[] = [];
