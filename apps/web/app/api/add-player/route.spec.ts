@@ -6,21 +6,18 @@ import { NextRequest } from "next/server";
 import { ActionError } from "@/app/action-error";
 import { withRequestContext } from "@/database/db";
 import { persistPlayerAccount } from "@/app/rank-calculator/players/utils/persist-player-account";
-import { assertUniquePlayerRecord } from "@/app/rank-calculator/players/validation/assert-unique-player-record";
 import { validatePlayerExists } from "@/app/rank-calculator/players/validation/player-validation";
 import { POST } from "./route";
 
 jest.mock("../../rank-calculator/players/utils/persist-player-account", () => ({
   persistPlayerAccount: jest.fn(),
 }));
-jest.mock("../../rank-calculator/players/validation/assert-unique-player-record", () => ({
-  assertUniquePlayerRecord: jest.fn(),
-}));
 jest.mock("../../rank-calculator/players/validation/player-validation", () => ({
   validatePlayerExists: jest.fn(),
 }));
+const findOne = jest.fn<Promise<{ name: string } | null>, []>();
 jest.mock("../../../database/db", () => ({
-  withRequestContext: jest.fn((cb: () => Promise<unknown>) => cb()),
+  withRequestContext: jest.fn((cb: (em: unknown) => Promise<unknown>) => cb({ findOne })),
 }));
 jest.mock("@sentry/nextjs");
 
@@ -41,7 +38,7 @@ afterEach(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(validatePlayerExists).mockResolvedValue(true);
-  jest.mocked(assertUniquePlayerRecord).mockResolvedValue(true);
+  findOne.mockResolvedValue(null);
   jest.mocked(persistPlayerAccount).mockResolvedValue({ playerName: "Zezima" });
 });
 
@@ -65,22 +62,40 @@ it("returns 422 when the player does not exist", async () => {
   expect(persistPlayerAccount).not.toHaveBeenCalled();
 });
 
-it("returns 409 when the user already registered the account", async () => {
-  jest.mocked(assertUniquePlayerRecord).mockResolvedValue(false);
-  expect((await POST(request(validBody))).status).toBe(409);
+it("returns 200 without changes when the user already registered the RSN", async () => {
+  findOne.mockResolvedValue({ name: "Zezima" });
+
+  const response = await POST(request({ ...validBody, rsn: "zezima" }));
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ success: true, created: false, rsn: "Zezima" });
+  expect(findOne).toHaveBeenCalledWith(expect.anything(), { user: "123", name: "zezima" });
+  expect(validatePlayerExists).not.toHaveBeenCalled();
   expect(persistPlayerAccount).not.toHaveBeenCalled();
 });
 
-it("returns 409 when persisting hits a duplicate", async () => {
+it("returns 200 when the account is registered while the request is in flight", async () => {
+  findOne.mockResolvedValueOnce(null).mockResolvedValueOnce({ name: "Zezima" });
   jest.mocked(persistPlayerAccount).mockRejectedValue(new ActionError("dupe"));
-  expect((await POST(request(validBody))).status).toBe(409);
+
+  const response = await POST(request(validBody));
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ success: true, created: false, rsn: "Zezima" });
+});
+
+it("returns 500 when persisting reports a duplicate that cannot be found", async () => {
+  findOne.mockResolvedValue(null);
+  jest.mocked(persistPlayerAccount).mockRejectedValue(new ActionError("dupe"));
+
+  expect((await POST(request(validBody))).status).toBe(500);
 });
 
 it("persists the account with defaults and returns 201", async () => {
   const response = await POST(request(validBody));
 
   expect(response.status).toBe(201);
-  expect(await response.json()).toEqual({ success: true, rsn: "Zezima" });
+  expect(await response.json()).toEqual({ success: true, created: true, rsn: "Zezima" });
   expect(persistPlayerAccount).toHaveBeenCalledWith({
     userId: "123",
     userName: "joe",
@@ -103,12 +118,15 @@ it("checks and persists the account inside a request context", async () => {
   jest.mocked(withRequestContext).mockImplementationOnce(async (cb) => {
     isInContext = true;
     try {
-      return await cb(undefined as never);
+      return await cb({ findOne } as never);
     } finally {
       isInContext = false;
     }
   });
-  jest.mocked(assertUniquePlayerRecord).mockImplementation(() => Promise.resolve(isInContext));
+  findOne.mockImplementation(() => {
+    expect(isInContext).toBe(true);
+    return Promise.resolve(null);
+  });
   jest.mocked(persistPlayerAccount).mockImplementation(() => {
     expect(isInContext).toBe(true);
     return Promise.resolve({ playerName: "Zezima" });
