@@ -47,6 +47,7 @@ function row(rsn: string): AutoRankRow {
     verified: {
       input: { totalLevel: 2000 } as never,
       isTempleCollectionLogOutdated: false,
+      collectionLogSource: "TempleOSRS",
     },
   };
 }

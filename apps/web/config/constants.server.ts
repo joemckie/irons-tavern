@@ -12,6 +12,13 @@ const ServerConfigSchema = z.object({
     groupKey: z.string(),
     privateGroup: z.string(),
   }),
+  runeProfile: z.object({
+    /** Optional: without a key RuneProfile limits requests to 30/min, and 120/min with one */
+    apiKey: z
+      .string()
+      .transform((key) => (key.length > 0 ? key : undefined))
+      .optional(),
+  }),
   databaseUrl: z.url(),
   cronSecret: z.string().min(1),
   discordBotSecret: z.string().min(1),
@@ -32,6 +39,9 @@ export const serverConstants = ServerConfigSchema.parse({
     groupId: process.env.TEMPLE_GROUP_ID,
     groupKey: process.env.TEMPLE_GROUP_KEY,
     privateGroup: process.env.TEMPLE_PRIVATE_GROUP,
+  },
+  runeProfile: {
+    apiKey: process.env.RUNEPROFILE_API_KEY,
   },
   databaseUrl: process.env.DATABASE_URL,
   cronSecret: process.env.CRON_SECRET,

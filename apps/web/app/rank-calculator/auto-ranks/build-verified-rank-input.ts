@@ -5,6 +5,7 @@ import { CollectionLogAcquiredItemMap, WikiSyncResponse } from "@/app/schemas/wi
 import { GroupCollectionLogMember, MemberInfo } from "@/app/schemas/temple-api";
 import { maximumTotalLevel } from "@/app/schemas/osrs";
 import { AchievementDiaryMap } from "@/app/schemas/rank-calculator";
+import type { RuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
 import { normaliseEntityName } from "../utils/normalise-entity-name";
 import { PlayerRankInput } from "../utils/calculators/calculate-player-rank";
 import { calculateTavernDiaryTierMultipliers } from "../utils/calculators/calculate-tavern-diary-tier-multipliers";
@@ -15,14 +16,19 @@ export type VerifiedRankInputResult =
       success: true;
       input: PlayerRankInput;
       isTempleCollectionLogOutdated: boolean;
+      collectionLogSource: CollectionLogSource;
     }
-  | { success: false; reason: "Missing Temple stats" };
+  | { success: false; reason: "Missing Temple stats" | "Missing collection log" };
+
+export type CollectionLogSource = "TempleOSRS" | "RuneProfile";
 
 interface VerifiedRankInputSources {
   /** From the group member info, keyed by Temple RSN */
   memberInfo: MemberInfo;
   /** The member's entry in the group collection log */
-  collectionLogMember: GroupCollectionLogMember;
+  collectionLogMember?: GroupCollectionLogMember;
+  /** Only used when the member has no entry in the Temple group collection log */
+  runeProfileCollectionLog?: RuneProfileCollectionLog | null;
   collectionLogTotal: number;
   /** Item ID → collection log item name */
   itemNames: Record<string, string>;
@@ -77,6 +83,14 @@ function buildCollectionLogItems(
   }, {});
 }
 
+function buildRuneProfileCollectionLogItems({ items }: RuneProfileCollectionLog) {
+  return items.reduce<CollectionLogAcquiredItemMap>((acc, { name, count }) => {
+    acc[normaliseEntityName(name)] = count;
+
+    return acc;
+  }, {});
+}
+
 /**
  * Builds the rank calculator input purely from verified third-party data.
  * No draft or saved submission data is used.
@@ -84,6 +98,7 @@ function buildCollectionLogItems(
 export async function buildVerifiedRankInput({
   memberInfo: { skills, bosses, primary_ehp: primaryEhp, primary_ehb: primaryEhb },
   collectionLogMember,
+  runeProfileCollectionLog,
   collectionLogTotal,
   itemNames,
   wikiSyncData,
@@ -91,6 +106,24 @@ export async function buildVerifiedRankInput({
   discordRoles,
   previouslyEligibleItems,
 }: VerifiedRankInputSources): Promise<VerifiedRankInputResult> {
+  const collectionLog = collectionLogMember
+    ? {
+        source: "TempleOSRS" as const,
+        count: collectionLogMember.total_collections_finished,
+        items: buildCollectionLogItems(collectionLogMember.items, itemNames),
+      }
+    : runeProfileCollectionLog
+      ? {
+          source: "RuneProfile" as const,
+          count: runeProfileCollectionLog.total_collections_finished,
+          items: buildRuneProfileCollectionLogItems(runeProfileCollectionLog),
+        }
+      : null;
+
+  if (!collectionLog) {
+    return { success: false, reason: "Missing collection log" };
+  }
+
   const totalLevel = skills?.Overall_level;
   const ehp = primaryEhp && verifiableEhpKeys.has(primaryEhp) ? skills?.[primaryEhp] : undefined;
   const ehb = primaryEhb && verifiableEhbKeys.has(primaryEhb) ? bosses?.[primaryEhb] : undefined;
@@ -110,7 +143,7 @@ export async function buildVerifiedRankInput({
     hasAchievementDiaryCape,
   } = await deriveVerifiedAchievements({
     wikiSyncData,
-    collectionLogItems: buildCollectionLogItems(collectionLogMember.items, itemNames),
+    collectionLogItems: collectionLog.items,
     zukKillCount: bosses["TzKal-Zuk"] ?? null,
   });
 
@@ -138,15 +171,12 @@ export async function buildVerifiedRankInput({
 
   return {
     success: true,
-    isTempleCollectionLogOutdated:
-      collectionLogMember.total_collections_finished < (bosses.Collections ?? 0),
+    isTempleCollectionLogOutdated: collectionLog.count < (bosses.Collections ?? 0),
+    collectionLogSource: collectionLog.source,
     input: {
       joinDate,
       collectionLogTotal,
-      collectionLogCount: Math.max(
-        collectionLogMember.total_collections_finished,
-        bosses.Collections ?? 0,
-      ),
+      collectionLogCount: Math.max(collectionLog.count, bosses.Collections ?? 0),
       acquiredItems: acquiredItemsMap,
       achievementDiaries: achievementDiaries ?? emptyAchievementDiaries,
       combatAchievementTier: combatAchievementTier ?? "None",

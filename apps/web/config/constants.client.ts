@@ -9,6 +9,7 @@ const ClientConfigSchema = z.object({
   runeProfile: z.object({
     baseUrl: z.literal("https://runeprofile.com"),
     apiBaseUrl: z.literal("https://api.runeprofile.com/v1"),
+    userAgent: z.literal("Irons-Tavern-Rank-Calculator (Discord @joemckie)"),
   }),
   ranks: z.object({
     leaders: z.array(Rank).nonempty(),
@@ -35,6 +36,7 @@ export const clientConstants = ClientConfigSchema.parse({
   runeProfile: {
     baseUrl: "https://runeprofile.com",
     apiBaseUrl: "https://api.runeprofile.com/v1",
+    userAgent: "Irons-Tavern-Rank-Calculator (Discord @joemckie)",
   },
   ranks: {
     leaders: ["Owner", "Deputy Owner", "Artisan"],

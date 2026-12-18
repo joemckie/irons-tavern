@@ -13,6 +13,7 @@ import { buildVerifiedRankInput } from "./build-verified-rank-input";
 import type { TempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { AutoRankRow, ClanListMember, GuildMember, SkipReason } from "./auto-rank-row";
 import { normaliseRsn } from "./normalise-rsn";
+import type { RuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
 
 export { type AutoRankRow, type ClanListMember, type GuildMember } from "./auto-rank-row";
 
@@ -106,6 +107,7 @@ export async function resolveAutoRankRows({
   clanMembers,
   guildMembers,
   fetchWikiSync,
+  fetchRuneProfileCollectionLog,
   notableItems,
   knownCombatAchievementIds,
 }: {
@@ -116,6 +118,8 @@ export async function resolveAutoRankRows({
   /** Only used for Tavern Diary roles and, as a last resort, join dates */
   guildMembers: GuildMember[];
   fetchWikiSync: (rsn: string) => Promise<WikiSyncResponse | null>;
+  /** Fallback for members missing from the Temple group collection log. Throws on failure. */
+  fetchRuneProfileCollectionLog: (rsn: string) => Promise<RuneProfileCollectionLog | null>;
   notableItems: [string, ItemCategory][];
   /** Every combat achievement ID the wiki knows about */
   knownCombatAchievementIds: Set<number>;
@@ -138,7 +142,22 @@ export async function resolveAutoRankRows({
         clanMember?.rank ?? (matches.length === 1 ? (account?.rank ?? undefined) : undefined);
       const row: AutoRankRow = { rsn, currentRank };
 
+      let runeProfileCollectionLog: RuneProfileCollectionLog | null = null;
+
       if (!collectionLogMember) {
+        try {
+          runeProfileCollectionLog = await fetchRuneProfileCollectionLog(
+            account?.name ?? clanMember?.rsn ?? rsn,
+          );
+        } catch (error) {
+          // A rate limit or outage is not the same as the member having no collection log
+          Sentry.captureException(error, { tags: { rsn } });
+
+          return skip(row, "RuneProfile unavailable");
+        }
+      }
+
+      if (!collectionLogMember && !runeProfileCollectionLog) {
         return skip(row, "Missing collection log");
       }
 
@@ -221,6 +240,7 @@ export async function resolveAutoRankRows({
         const verified = await buildVerifiedRankInput({
           memberInfo,
           collectionLogMember,
+          runeProfileCollectionLog,
           collectionLogTotal: temple.collectionLog.total_collections_available,
           itemNames: temple.itemNames,
           wikiSyncData,
@@ -245,6 +265,7 @@ export async function resolveAutoRankRows({
           verified: {
             input: verified.input,
             isTempleCollectionLogOutdated: verified.isTempleCollectionLogOutdated,
+            collectionLogSource: verified.collectionLogSource,
           },
         };
       } catch (error) {

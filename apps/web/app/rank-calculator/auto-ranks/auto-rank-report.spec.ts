@@ -88,6 +88,7 @@ function resolve(overrides: Partial<Parameters<typeof resolveAutoRankRows>[0]> =
     clanMembers,
     guildMembers: guildFor(accounts),
     fetchWikiSync: () => Promise.resolve(wikiSyncData),
+    fetchRuneProfileCollectionLog: () => Promise.resolve(null),
     notableItems,
     knownCombatAchievementIds: new Set(wikiSyncData.combat_achievements),
     ...overrides,
@@ -138,6 +139,37 @@ describe("resolveAutoRankRows", () => {
     const accounts = [...linkedAccounts, account("No Clog")];
 
     expectSkipped(findRow(await resolve({ accounts }), "No Clog"), "Missing collection log");
+  });
+
+  it("falls back to RuneProfile for members missing from the group collection log", async () => {
+    const accounts = [...linkedAccounts, account("No Clog")];
+    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) =>
+      Promise.resolve({
+        total_collections_finished: 10,
+        items: [{ name: "Tanzanite fang", count: 1 }],
+      }),
+    );
+
+    const row = findRow(await resolve({ accounts, fetchRuneProfileCollectionLog }), "No Clog");
+
+    expect(fetchRuneProfileCollectionLog.mock.calls.map(([rsn]) => rsn)).toEqual(["No Clog"]);
+    expect(row.skipReason).toBeUndefined();
+    expect(row.verified?.collectionLogSource).toBe("RuneProfile");
+  });
+
+  it("skips, rather than reporting no collection log, when RuneProfile is unavailable", async () => {
+    const accounts = [...linkedAccounts, account("No Clog")];
+
+    expectSkipped(
+      findRow(
+        await resolve({
+          accounts,
+          fetchRuneProfileCollectionLog: () => Promise.reject(new Error("429")),
+        }),
+        "No Clog",
+      ),
+      "RuneProfile unavailable",
+    );
   });
 
   it("keeps the current rank on members missing from the group collection log", async () => {
@@ -498,7 +530,11 @@ describe("resolveAutoRankRows", () => {
       hasDiscordRoles: true,
       discordMatchedBy: "Account",
       accountId: "account-iron tyson",
-      verified: { input: verified.input, isTempleCollectionLogOutdated: false },
+      verified: {
+        input: verified.input,
+        isTempleCollectionLogOutdated: false,
+        collectionLogSource: "TempleOSRS",
+      },
     });
   });
 

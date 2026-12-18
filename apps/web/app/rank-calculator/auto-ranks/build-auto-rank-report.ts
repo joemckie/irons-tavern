@@ -9,6 +9,9 @@ import { AutoRankRow, MatchedAccount, resolveAutoRankRows } from "./auto-rank-re
 import { fetchTempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { fetchGuildMembers } from "./data-sources/fetch-guild-members";
 import { fetchClanMemberList } from "./data-sources/fetch-clan-member-list";
+import { requestRuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
+import { createRateLimiter } from "../utils/create-rate-limiter";
+import { serverConstants } from "@/config/constants.server";
 import { fetchWikiSyncData } from "./data-sources/fetch-wikisync-data";
 
 /**
@@ -60,6 +63,9 @@ export interface AutoRankReport {
   notableItems: [string, ItemCategory][];
 }
 
+// Stay under RuneProfile's limits of 30/min without an API key and 120/min with one
+const runeProfileRequestsPerMinute = serverConstants.runeProfile.apiKey ? 100 : 25;
+
 export async function buildAutoRankReport(): Promise<AutoRankReport> {
   const [temple, clanMembers, guildMembers, accounts, notableItems, knownCombatAchievementIds] =
     await Promise.all([
@@ -71,12 +77,16 @@ export async function buildAutoRankReport(): Promise<AutoRankReport> {
       fetchKnownCombatAchievementIds(),
     ]);
 
+  const limitRuneProfile = createRateLimiter(runeProfileRequestsPerMinute);
+
   const rows = await resolveAutoRankRows({
     temple,
     accounts,
     clanMembers,
     guildMembers,
     fetchWikiSync: (rsn) => fetchWikiSyncData(rsn),
+    fetchRuneProfileCollectionLog: (rsn) =>
+      limitRuneProfile(() => requestRuneProfileCollectionLog(rsn)),
     notableItems,
     knownCombatAchievementIds,
   });

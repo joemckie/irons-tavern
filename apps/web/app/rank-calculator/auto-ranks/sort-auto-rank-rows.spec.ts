@@ -43,6 +43,7 @@ describe("summariseAutoRankRows", () => {
       "Rank up": 2,
       Ranked: 2,
       "Missing collection log": 1,
+      "RuneProfile unavailable": 0,
       "Missing Temple stats": 0,
       "Missing join date": 0,
       Ambiguous: 2,
