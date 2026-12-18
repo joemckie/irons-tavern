@@ -13,7 +13,7 @@ import { buildVerifiedRankInput } from "./build-verified-rank-input";
 import type { TempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { AutoRankRow, ClanListMember, GuildMember, SkipReason } from "./auto-rank-row";
 import { normaliseRsn } from "./normalise-rsn";
-import type { RuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
+import type { RuneProfileProfile } from "../data-sources/fetch-player-details/fetch-runeprofile-profile";
 
 export { type AutoRankRow, type ClanListMember, type GuildMember } from "./auto-rank-row";
 
@@ -29,7 +29,7 @@ export interface MatchedAccount {
 }
 
 /**
- * Thrown by `fetchRuneProfileCollectionLog` once the report has spent its RuneProfile time budget,
+ * Thrown by `fetchRuneProfile` once the report has spent its RuneProfile time budget,
  * so the report finishes inside the function's time limit.
  */
 export class RuneProfileTimeLimitError extends Error {
@@ -117,7 +117,7 @@ export async function resolveAutoRankRows({
   clanMembers,
   guildMembers,
   fetchWikiSync,
-  fetchRuneProfileCollectionLog,
+  fetchRuneProfile,
   notableItems,
   knownCombatAchievementIds,
   onProgress,
@@ -129,8 +129,14 @@ export async function resolveAutoRankRows({
   /** Only used for Tavern Diary roles */
   guildMembers: GuildMember[];
   fetchWikiSync: (rsn: string) => Promise<WikiSyncResponse | null>;
-  /** Fallback for members missing from the Temple group collection log. Throws on failure. */
-  fetchRuneProfileCollectionLog: (rsn: string) => Promise<RuneProfileCollectionLog | null>;
+  /**
+   * Fallback for members missing from the Temple group collection log or WikiSync.
+   * Resolves null when the member has no RuneProfile, and throws on failure.
+   */
+  fetchRuneProfile: (
+    rsn: string,
+    options: { includeCombatAchievements: boolean },
+  ) => Promise<RuneProfileProfile | null>;
   notableItems: [string, ItemCategory][];
   /** Every combat achievement ID the wiki knows about */
   knownCombatAchievementIds: Set<number>;
@@ -218,11 +224,35 @@ export async function resolveAutoRankRows({
       try {
         const wikiSyncData = await fetchWikiSync(account?.name ?? clanMember.rsn);
 
-        if (!wikiSyncData) {
-          return skip(knownRow, "Missing WikiSync");
+        if (!memberInfo) {
+          return skip(knownRow, "Missing Temple stats");
         }
 
-        const unknownCombatAchievementIds = wikiSyncData.combat_achievements.filter(
+        // RuneProfile stands in for a missing Temple collection log or WikiSync data. It is rate
+        // limited, so it's only looked up for members who could otherwise be ranked.
+        let runeProfile: RuneProfileProfile | null = null;
+
+        if (!collectionLogMember || !wikiSyncData) {
+          try {
+            runeProfile = await fetchRuneProfile(account?.name ?? clanMember.rsn, {
+              includeCombatAchievements: !wikiSyncData,
+            });
+          } catch (error) {
+            if (error instanceof RuneProfileTimeLimitError) {
+              return skip(knownRow, "RuneProfile time limit");
+            }
+
+            // A rate limit or outage is not the same as the member having no data
+            Sentry.captureException(error, { tags: { rsn } });
+
+            return skip(knownRow, "RuneProfile unavailable");
+          }
+        }
+
+        const runeProfileAchievements = wikiSyncData ? null : (runeProfile?.achievements ?? null);
+        const combatAchievements =
+          wikiSyncData?.combat_achievements ?? runeProfileAchievements?.combatAchievements ?? [];
+        const unknownCombatAchievementIds = combatAchievements.filter(
           (id) => !knownCombatAchievementIds.has(id),
         );
 
@@ -233,41 +263,14 @@ export async function resolveAutoRankRows({
           );
         }
 
-        if (!memberInfo) {
-          return skip(knownRow, "Missing Temple stats");
-        }
-
-        // RuneProfile is rate limited, so only members who could otherwise be ranked are looked up
-        let runeProfileCollectionLog: RuneProfileCollectionLog | null = null;
-
-        if (!collectionLogMember) {
-          try {
-            runeProfileCollectionLog = await fetchRuneProfileCollectionLog(
-              account?.name ?? clanMember.rsn,
-            );
-          } catch (error) {
-            if (error instanceof RuneProfileTimeLimitError) {
-              return skip(knownRow, "RuneProfile time limit");
-            }
-
-            // A rate limit or outage is not the same as the member having no collection log
-            Sentry.captureException(error, { tags: { rsn } });
-
-            return skip(knownRow, "RuneProfile unavailable");
-          }
-
-          if (!runeProfileCollectionLog) {
-            return skip(knownRow, "Missing collection log");
-          }
-        }
-
         const verified = await buildVerifiedRankInput({
           memberInfo,
           collectionLogMember,
-          runeProfileCollectionLog,
+          runeProfileCollectionLog: collectionLogMember ? null : runeProfile?.collectionLog,
           collectionLogTotal: temple.collectionLog.total_collections_available,
           itemNames: temple.itemNames,
           wikiSyncData,
+          runeProfileAchievements,
           joinDate,
           // Discord is optional: without roles, no Tavern Diary bonus is applied
           discordRoles: guildMember?.roles ?? new Set(),
@@ -290,6 +293,7 @@ export async function resolveAutoRankRows({
             input: verified.input,
             isTempleCollectionLogOutdated: verified.isTempleCollectionLogOutdated,
             collectionLogSource: verified.collectionLogSource,
+            achievementDataSource: verified.achievementDataSource,
           },
         };
       } catch (error) {

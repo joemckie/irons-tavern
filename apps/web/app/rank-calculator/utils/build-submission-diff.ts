@@ -27,6 +27,7 @@ export function buildSubmissionDiff({
     hasTempleCollectionLog,
     hasRuneProfileCollectionLog,
     hasWikiSyncData,
+    hasRuneProfileAchievementData,
     tzhaarCape,
     hasBloodTorva,
     hasDizanasQuiver,
@@ -40,6 +41,8 @@ export function buildSubmissionDiff({
   previouslyEligibleItems: Set<string>;
 }): RankSubmissionDiff {
   const hasCollectionLog = hasTempleCollectionLog || hasRuneProfileCollectionLog;
+  // Quests, diaries and combat achievements. Music is only ever verified through WikiSync.
+  const hasAchievementData = hasWikiSyncData || hasRuneProfileAchievementData;
 
   const itemMap = Object.values(itemList)
     .flatMap(({ items }) => items)
@@ -53,7 +56,7 @@ export function buildSubmissionDiff({
 
   return {
     achievementDiaries:
-      hasWikiSyncData && savedData.achievementDiaries && achievementDiaries
+      hasAchievementData && savedData.achievementDiaries && achievementDiaries
         ? (
             Object.entries(achievementDiaries) as [DiaryLocation, DiaryTier][]
           ).reduce<AchievementDiaryMap>((acc, [diaryLocation, diaryTier]) => {
@@ -72,7 +75,7 @@ export function buildSubmissionDiff({
         ...(hasWikiSyncData && savedData.acquiredItems[musicCape] && !acquiredItems[musicCape]
           ? [musicCape]
           : []),
-        ...(hasWikiSyncData
+        ...(hasAchievementData
           ? z.array(z.string()).parse(
               Object.values(
                 pickBy(Object.keys(savedData.acquiredItems), (key) => {
@@ -101,7 +104,7 @@ export function buildSubmissionDiff({
       ]),
     ].filter((key) => !previouslyEligibleItems.has(key)),
     combatAchievementTier:
-      hasWikiSyncData &&
+      hasAchievementData &&
       CombatAchievementTier.options.indexOf(combatAchievementTier) <
         CombatAchievementTier.options.indexOf(savedData.combatAchievementTier)
         ? combatAchievementTier
@@ -113,13 +116,13 @@ export function buildSubmissionDiff({
     totalLevel: hasTemplePlayerStats && totalLevel < savedData.totalLevel ? totalLevel : null,
     tzhaarCape: hasCollectionLog && tzhaarCape !== savedData.tzhaarCape ? tzhaarCape : null,
     hasBloodTorva:
-      hasWikiSyncData && hasBloodTorva !== savedData.hasBloodTorva ? !!hasBloodTorva : null,
+      hasAchievementData && hasBloodTorva !== savedData.hasBloodTorva ? !!hasBloodTorva : null,
     hasDizanasQuiver:
       hasCollectionLog && hasDizanasQuiver !== savedData.hasDizanasQuiver
         ? !!hasDizanasQuiver
         : null,
     hasAchievementDiaryCape:
-      hasWikiSyncData && hasAchievementDiaryCape !== savedData.hasAchievementDiaryCape
+      hasAchievementData && hasAchievementDiaryCape !== savedData.hasAchievementDiaryCape
         ? !!hasAchievementDiaryCape
         : null,
     hasMaxCape: hasTemplePlayerStats && hasMaxCape !== savedData.hasMaxCape ? !!hasMaxCape : null,

@@ -28,6 +28,8 @@ import {
 } from "./auto-rank-report";
 import { SkipReason } from "./auto-rank-row";
 import { normaliseRsn } from "./normalise-rsn";
+import type { RuneProfileProfile } from "../data-sources/fetch-player-details/fetch-runeprofile-profile";
+import { playerProgressFromWikiSync } from "../data-sources/fetch-player-details/player-progress";
 
 const wikiSyncData = WikiSyncResponse.parse(midGamePlayerFixture);
 
@@ -93,11 +95,22 @@ function resolve(overrides: Partial<Parameters<typeof resolveAutoRankRows>[0]> =
     clanMembers,
     guildMembers: guildFor(accounts),
     fetchWikiSync: () => Promise.resolve(wikiSyncData),
-    fetchRuneProfileCollectionLog: () => Promise.resolve(null),
+    fetchRuneProfile: () => Promise.resolve(null),
     notableItems,
     knownCombatAchievementIds: new Set(wikiSyncData.combat_achievements),
     ...overrides,
   });
+}
+
+/** A RuneProfile result carrying the same achievements as the WikiSync fixture */
+function runeProfileFor(wikiSync: typeof wikiSyncData): RuneProfileProfile {
+  return {
+    collectionLog: {
+      total_collections_finished: 10,
+      items: [{ name: "Tanzanite fang", count: 1 }],
+    },
+    achievements: { ...playerProgressFromWikiSync(wikiSync), musicTracks: null },
+  };
 }
 
 function findRow(rows: AutoRankRow[], rsn: string) {
@@ -158,18 +171,22 @@ describe("resolveAutoRankRows", () => {
 
   it("falls back to RuneProfile for members missing from the group collection log", async () => {
     const accounts = [...linkedAccounts, account("No Clog")];
-    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) =>
-      Promise.resolve({
-        total_collections_finished: 10,
-        items: [{ name: "Tanzanite fang", count: 1 }],
-      }),
+    const fetchRuneProfile = jest.fn(
+      (_rsn: string, _options: { includeCombatAchievements: boolean }) =>
+        Promise.resolve(runeProfileFor(wikiSyncData)),
     );
 
-    const row = findRow(await resolve({ accounts, fetchRuneProfileCollectionLog }), "No Clog");
+    const row = findRow(await resolve({ accounts, fetchRuneProfile }), "No Clog");
 
-    expect(fetchRuneProfileCollectionLog.mock.calls.map(([rsn]) => rsn)).toEqual(["No Clog"]);
+    // WikiSync has data, so the combat achievement tasks aren't requested
+    expect(fetchRuneProfile.mock.calls).toEqual([
+      ["No Clog", { includeCombatAchievements: false }],
+    ]);
     expect(row.skipReason).toBeUndefined();
-    expect(row.verified?.collectionLogSource).toBe("RuneProfile");
+    expect(row.verified).toMatchObject({
+      collectionLogSource: "RuneProfile",
+      achievementDataSource: "WikiSync",
+    });
   });
 
   it("skips, rather than reporting no collection log, when RuneProfile is unavailable", async () => {
@@ -179,7 +196,7 @@ describe("resolveAutoRankRows", () => {
       findRow(
         await resolve({
           accounts,
-          fetchRuneProfileCollectionLog: () => Promise.reject(new Error("429")),
+          fetchRuneProfile: () => Promise.reject(new Error("429")),
         }),
         "No Clog",
       ),
@@ -277,12 +294,12 @@ describe("resolveAutoRankRows", () => {
 
   it("does not look anything up for members who have left the clan", async () => {
     const fetchWikiSync = jest.fn((_rsn: string) => Promise.resolve(wikiSyncData));
-    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) => Promise.resolve(null));
+    const fetchRuneProfile = jest.fn(() => Promise.resolve(null));
 
-    await resolve({ clanMembers: [], fetchWikiSync, fetchRuneProfileCollectionLog });
+    await resolve({ clanMembers: [], fetchWikiSync, fetchRuneProfile });
 
     expect(fetchWikiSync).not.toHaveBeenCalled();
-    expect(fetchRuneProfileCollectionLog).not.toHaveBeenCalled();
+    expect(fetchRuneProfile).not.toHaveBeenCalled();
   });
 
   it("takes the join date from the clan export", async () => {
@@ -490,7 +507,7 @@ describe("resolveAutoRankRows", () => {
     const row = findRow(
       await resolve({
         accounts,
-        fetchRuneProfileCollectionLog: () => Promise.reject(new RuneProfileTimeLimitError()),
+        fetchRuneProfile: () => Promise.reject(new RuneProfileTimeLimitError()),
       }),
       "No Clog",
     );
@@ -498,21 +515,62 @@ describe("resolveAutoRankRows", () => {
     expectSkipped(row, "RuneProfile time limit");
   });
 
-  it("only looks up RuneProfile for members who could otherwise be ranked", async () => {
-    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) => Promise.resolve(null));
-    const accounts = [...linkedAccounts, account("No Clog")];
+  it("does not look up RuneProfile when Temple and WikiSync both have data", async () => {
+    const fetchRuneProfile = jest.fn(
+      (_rsn: string, _options: { includeCombatAchievements: boolean }) => Promise.resolve(null),
+    );
 
+    await resolve({ fetchRuneProfile });
+
+    // Only No Clog, who isn't in the Temple group collection log
+    expect(fetchRuneProfile.mock.calls).toEqual([
+      ["No Clog", { includeCombatAchievements: false }],
+    ]);
+  });
+
+  it("falls back to RuneProfile achievement data when WikiSync has none", async () => {
+    const fetchRuneProfile = jest.fn(
+      (_rsn: string, _options: { includeCombatAchievements: boolean }) =>
+        Promise.resolve(runeProfileFor(wikiSyncData)),
+    );
+
+    const viaRuneProfile = findRow(
+      await resolve({ fetchWikiSync: () => Promise.resolve(null), fetchRuneProfile }),
+      "Iron Tyson",
+    );
+    const viaWikiSync = findRow(await resolve(), "Iron Tyson");
+
+    expect(fetchRuneProfile).toHaveBeenCalledWith("Iron Tyson", {
+      includeCombatAchievements: true,
+    });
+    expect(viaRuneProfile.verified).toMatchObject({
+      collectionLogSource: "TempleOSRS",
+      achievementDataSource: "RuneProfile",
+    });
+    // The fixture has no music cape, so both sources rank the member the same
+    expect(viaRuneProfile.totalPoints).toBe(viaWikiSync.totalPoints);
+  });
+
+  it("skips as missing WikiSync when RuneProfile has no data either", async () => {
     const row = findRow(
-      await resolve({
-        accounts,
-        fetchWikiSync: () => Promise.resolve(null),
-        fetchRuneProfileCollectionLog,
-      }),
-      "No Clog",
+      await resolve({ fetchWikiSync: () => Promise.resolve(null) }),
+      "Iron Tyson",
     );
 
     expectSkipped(row, "Missing WikiSync");
-    expect(fetchRuneProfileCollectionLog).not.toHaveBeenCalled();
+  });
+
+  it("checks RuneProfile combat achievements for IDs the wiki doesn't know", async () => {
+    const row = findRow(
+      await resolve({
+        fetchWikiSync: () => Promise.resolve(null),
+        fetchRuneProfile: () =>
+          Promise.resolve(runeProfileFor({ ...wikiSyncData, combat_achievements: [999_999] })),
+      }),
+      "Iron Tyson",
+    );
+
+    expectSkipped(row, "Error");
   });
 
   it("fetches WikiSync using the account's RSN", async () => {
@@ -576,6 +634,7 @@ describe("resolveAutoRankRows", () => {
         input: verified.input,
         isTempleCollectionLogOutdated: false,
         collectionLogSource: "TempleOSRS",
+        achievementDataSource: "WikiSync",
       },
     });
   });

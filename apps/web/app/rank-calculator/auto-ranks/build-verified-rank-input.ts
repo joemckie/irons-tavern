@@ -5,7 +5,11 @@ import { CollectionLogAcquiredItemMap, WikiSyncResponse } from "@/app/schemas/wi
 import { GroupCollectionLogMember, MemberInfo } from "@/app/schemas/temple-api";
 import { maximumTotalLevel } from "@/app/schemas/osrs";
 import { AchievementDiaryMap } from "@/app/schemas/rank-calculator";
-import type { RuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
+import type { RuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-profile";
+import {
+  type PlayerProgress,
+  playerProgressFromWikiSync,
+} from "../data-sources/fetch-player-details/player-progress";
 import { normaliseEntityName } from "../utils/normalise-entity-name";
 import { PlayerRankInput } from "../utils/calculators/calculate-player-rank";
 import { calculateTavernDiaryTierMultipliers } from "../utils/calculators/calculate-tavern-diary-tier-multipliers";
@@ -17,10 +21,16 @@ export type VerifiedRankInputResult =
       input: PlayerRankInput;
       isTempleCollectionLogOutdated: boolean;
       collectionLogSource: CollectionLogSource;
+      achievementDataSource: AchievementDataSource;
     }
-  | { success: false; reason: "Missing Temple stats" | "Missing collection log" };
+  | {
+      success: false;
+      reason: "Missing Temple stats" | "Missing collection log" | "Missing WikiSync";
+    };
 
 export type CollectionLogSource = "TempleOSRS" | "RuneProfile";
+
+export type AchievementDataSource = "WikiSync" | "RuneProfile";
 
 interface VerifiedRankInputSources {
   /** From the group member info, keyed by Temple RSN */
@@ -32,7 +42,9 @@ interface VerifiedRankInputSources {
   collectionLogTotal: number;
   /** Item ID → collection log item name */
   itemNames: Record<string, string>;
-  wikiSyncData: WikiSyncResponse;
+  wikiSyncData?: WikiSyncResponse | null;
+  /** Quests, diaries and combat achievements, only used when the member has no WikiSync data */
+  runeProfileAchievements?: PlayerProgress | null;
   /** From `OSRSAccount.joinDate` */
   joinDate: Date;
   discordRoles: Set<string>;
@@ -102,6 +114,7 @@ export async function buildVerifiedRankInput({
   collectionLogTotal,
   itemNames,
   wikiSyncData,
+  runeProfileAchievements,
   joinDate,
   discordRoles,
   previouslyEligibleItems,
@@ -124,6 +137,16 @@ export async function buildVerifiedRankInput({
     return { success: false, reason: "Missing collection log" };
   }
 
+  const achievements = wikiSyncData
+    ? { source: "WikiSync" as const, progress: playerProgressFromWikiSync(wikiSyncData) }
+    : runeProfileAchievements
+      ? { source: "RuneProfile" as const, progress: runeProfileAchievements }
+      : null;
+
+  if (!achievements) {
+    return { success: false, reason: "Missing WikiSync" };
+  }
+
   const totalLevel = skills?.Overall_level;
   const ehp = primaryEhp && verifiableEhpKeys.has(primaryEhp) ? skills?.[primaryEhp] : undefined;
   const ehb = primaryEhb && verifiableEhbKeys.has(primaryEhb) ? bosses?.[primaryEhb] : undefined;
@@ -142,7 +165,7 @@ export async function buildVerifiedRankInput({
     hasDizanasQuiver,
     hasAchievementDiaryCape,
   } = await deriveVerifiedAchievements({
-    wikiSyncData,
+    playerProgress: achievements.progress,
     collectionLogItems: collectionLog.items,
     zukKillCount: bosses["TzKal-Zuk"] ?? null,
   });
@@ -173,6 +196,7 @@ export async function buildVerifiedRankInput({
     success: true,
     isTempleCollectionLogOutdated: collectionLog.count < (bosses.Collections ?? 0),
     collectionLogSource: collectionLog.source,
+    achievementDataSource: achievements.source,
     input: {
       joinDate,
       collectionLogTotal,

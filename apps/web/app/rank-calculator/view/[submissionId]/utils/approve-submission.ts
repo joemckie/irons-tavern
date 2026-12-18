@@ -54,7 +54,11 @@ export async function approveSubmission({
     discordMessageId: messageId,
     submittedBy: submitterId,
     hasWikiSyncData,
+    hasRuneProfileAchievementData,
   } = submission.metadata;
+
+  // Combat achievements come from WikiSync, or RuneProfile when the member has no WikiSync data
+  const hasCombatAchievementData = hasWikiSyncData || hasRuneProfileAchievementData;
 
   if (submissionStatus !== "Pending") {
     throw new ActionError("Submission does not need to be moderated!");
@@ -71,13 +75,15 @@ export async function approveSubmission({
   // If the player has WikiSync data available and has the Grandmaster CA tier,
   // they can be assigned the Grandmaster role.
   const isVerifiedGrandmaster =
-    hasWikiSyncData && combatAchievementTier === "Grandmaster" && !combatAchievementTierDiscrepancy;
+    hasCombatAchievementData &&
+    combatAchievementTier === "Grandmaster" &&
+    !combatAchievementTierDiscrepancy;
 
   // If the player has WikiSync data available and has the Ancient blood ornament kit,
   // they can be assigned the Blood Torva role.
   // This item is based on multiple combat achievements that are available via WikiSync.
   const hasVerifiedAncientBloodOrnamentKit =
-    hasWikiSyncData && isBloodTorvaChecked && !hasBloodTorvaDiscrepancy;
+    hasCombatAchievementData && isBloodTorvaChecked && !hasBloodTorvaDiscrepancy;
 
   const applicableAchievementDiscordRoles = {
     "Blood Torva": hasVerifiedAncientBloodOrnamentKit,

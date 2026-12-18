@@ -56,6 +56,7 @@ export const publishRankSubmissionAction = authActionClient
           hasTempleCollectionLog,
           hasRuneProfileCollectionLog,
           hasWikiSyncData,
+          hasRuneProfileAchievementData,
           isTempleCollectionLogOutdated,
         },
       } = playerDetails;
@@ -86,6 +87,7 @@ export const publishRankSubmissionAction = authActionClient
           hasTempleCollectionLog,
           hasRuneProfileCollectionLog,
           hasWikiSyncData,
+          hasRuneProfileAchievementData,
           isTempleCollectionLogOutdated,
         },
         notableItems: await fetchNotableItems(),

@@ -14,7 +14,8 @@ jest.mock("../../rank-calculator/auto-ranks/build-auto-rank-report", () => ({
 }));
 jest.mock("@sentry/nextjs");
 
-const manageRoles = String(1n << 28n);
+// MANAGE_ROLES is bit 28
+const manageRoles = String(2 ** 28);
 
 async function readEvents(response: Response) {
   return (await response.text())

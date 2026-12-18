@@ -24,6 +24,7 @@ export function ModerationCard() {
     hasTempleCollectionLog,
     hasRuneProfileCollectionLog,
     hasWikiSyncData,
+    hasRuneProfileAchievementData,
     isModerator,
     actionedByUsername,
     isTempleCollectionLogOutdated,
@@ -53,6 +54,8 @@ export function ModerationCard() {
       getDataSourceStatus(hasRuneProfileCollectionLog, isTempleCollectionLogOutdated),
     ],
     ["WikiSync data", getDataSourceStatus(hasWikiSyncData)],
+    // Only used when WikiSync has no data: quests, diaries and combat achievements, but not music
+    ["RuneProfile achievement data", getDataSourceStatus(hasRuneProfileAchievementData)],
   ] as const;
 
   return (

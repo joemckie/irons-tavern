@@ -58,7 +58,9 @@ function buildInput(
     thirdPartyData: {
       hasTemplePlayerStats: true,
       hasTempleCollectionLog: true,
+      hasRuneProfileCollectionLog: false,
       hasWikiSyncData: true,
+      hasRuneProfileAchievementData: false,
       isTempleCollectionLogOutdated: false,
     },
     notableItems: [],

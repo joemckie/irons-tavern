@@ -12,6 +12,7 @@ const verified = {
   input: {} as PlayerRankInput,
   isTempleCollectionLogOutdated: false,
   collectionLogSource: "TempleOSRS" as const,
+  achievementDataSource: "WikiSync" as const,
 };
 
 function row(overrides: Partial<AutoRankRow> = {}): AutoRankRow {

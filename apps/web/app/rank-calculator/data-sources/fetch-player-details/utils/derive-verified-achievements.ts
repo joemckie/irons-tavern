@@ -1,16 +1,17 @@
 import "core-js/actual/set/is-subset-of";
 import { itemList } from "@/data/item-list";
 import { normaliseEntityName } from "@/app/rank-calculator/utils/normalise-entity-name";
-import { CollectionLogAcquiredItemMap, isHolidayTrack, WikiSyncResponse } from "@/app/schemas/wiki";
+import { CollectionLogAcquiredItemMap, isHolidayTrack } from "@/app/schemas/wiki";
 import { CombatAchievementTier, TzHaarCape } from "@/app/schemas/osrs";
 import { AchievementDiaryMap } from "@/app/schemas/rank-calculator";
 import { isAchievementDiaryCapeAchieved } from "../../../utils/is-achievement-diary-cape-achieved";
 import { isItemAcquired } from "./is-item-acquired";
 import { calculateCombatAchievementTier } from "./calculate-combat-achievement-tier";
-import { parseAchievementDiaries } from "./parse-achievement-diaries";
+import type { PlayerProgress } from "../player-progress";
 
 interface VerifiedAchievementSources {
-  wikiSyncData: WikiSyncResponse | null;
+  /** From WikiSync, or RuneProfile when the member has no WikiSync data */
+  playerProgress: PlayerProgress | null;
   /** Normalised collection log item name → count */
   collectionLogItems: CollectionLogAcquiredItemMap | null;
   zukKillCount: number | null;
@@ -29,15 +30,15 @@ export interface VerifiedAchievements {
 }
 
 /**
- * Derives everything that can be verified from third-party data (WikiSync, TempleOSRS).
+ * Derives everything that can be verified from third-party data (WikiSync, TempleOSRS, RuneProfile).
  */
 export async function deriveVerifiedAchievements({
-  wikiSyncData,
+  playerProgress,
   collectionLogItems,
   zukKillCount,
 }: VerifiedAchievementSources): Promise<VerifiedAchievements> {
-  const combatAchievementTier = wikiSyncData
-    ? await calculateCombatAchievementTier(wikiSyncData.combat_achievements)
+  const combatAchievementTier = playerProgress
+    ? await calculateCombatAchievementTier(playerProgress.combatAchievements)
     : null;
 
   const {
@@ -45,17 +46,10 @@ export async function deriveVerifiedAchievements({
     quests = null,
     musicTracks = null,
     combatAchievements = null,
-  } = wikiSyncData
-    ? {
-        achievementDiaries: parseAchievementDiaries(wikiSyncData.achievement_diaries),
-        quests: wikiSyncData.quests,
-        musicTracks: wikiSyncData.music_tracks,
-        combatAchievements: wikiSyncData.combat_achievements,
-      }
-    : {};
+  } = playerProgress ?? {};
 
   const acquiredItems =
-    wikiSyncData || collectionLogItems
+    playerProgress || collectionLogItems
       ? Object.values(itemList)
           .flatMap(({ items }) => items)
           .filter((item) =>
@@ -76,7 +70,7 @@ export async function deriveVerifiedAchievements({
 
   const hasInfernalCape = zukKillCount ? zukKillCount > 0 : false;
   const hasFireCape =
-    wikiSyncData?.combat_achievements.includes(
+    combatAchievements?.includes(
       147, // https://oldschool.runescape.wiki/w/Fight_Caves_Veteran
     ) ?? false;
 
@@ -90,10 +84,10 @@ export async function deriveVerifiedAchievements({
     499, // https://oldschool.runescape.wiki/w/Whispered
     508, // https://oldschool.runescape.wiki/w/Leviathan_Sleeper
     517, // https://oldschool.runescape.wiki/w/Duke_Sucellus_Sleeper
-  ]).isSubsetOf(new Set(wikiSyncData?.combat_achievements));
+  ]).isSubsetOf(new Set(combatAchievements));
 
   const hasDizanasQuiver =
-    wikiSyncData?.combat_achievements.includes(
+    combatAchievements?.includes(
       538, // https://oldschool.runescape.wiki/w/Sportsmanship
     ) ?? false;
 

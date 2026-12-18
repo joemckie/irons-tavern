@@ -16,7 +16,9 @@ const playerDetails = {
   joinDate: new Date(),
   hasTemplePlayerStats: true,
   hasTempleCollectionLog: true,
+  hasRuneProfileCollectionLog: false,
   hasWikiSyncData: true,
+  hasRuneProfileAchievementData: false,
   isTempleCollectionLogOutdated: false,
   tzhaarCape: "None",
   hasBloodTorva: false,
@@ -76,6 +78,24 @@ it("does not flag the Music cape without WikiSync data", () => {
       details: { hasWikiSyncData: false },
     }).acquiredItems,
   ).not.toContain(musicCape);
+});
+
+it("does not flag the Music cape when only RuneProfile achievement data is available", () => {
+  expect(
+    buildDiff({
+      acquiredItems: { [musicCape]: true },
+      details: { hasWikiSyncData: false, hasRuneProfileAchievementData: true },
+    }).acquiredItems,
+  ).not.toContain(musicCape);
+});
+
+it("checks quest items against RuneProfile achievement data when WikiSync has none", () => {
+  expect(
+    buildDiff({
+      acquiredItems: { [barrowsGloves]: true },
+      details: { hasWikiSyncData: false, hasRuneProfileAchievementData: true },
+    }).acquiredItems,
+  ).toEqual([barrowsGloves]);
 });
 
 it("still flags other quest items for previously eligible members", () => {
