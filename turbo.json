@@ -19,7 +19,9 @@
         "ZEPLO_API_KEY",
         "ZEPLO_URL",
         "TEMPLE_PRIVATE_GROUP",
-        "DISCORD_GUILD_ID"
+        "DISCORD_GUILD_ID",
+        "CRON_SECRET",
+        "DISCORD_BOT_SECRET"
       ],
       "outputs": [".next/**", "!.next/cache/**"]
     },
