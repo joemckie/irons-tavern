@@ -20,6 +20,6 @@ export async function assertUniquePlayerRecord(userId: string, playerName: strin
   } catch (error) {
     Sentry.captureException(error);
 
-    return false;
+    throw error;
   }
 }
