@@ -24,6 +24,7 @@ import {
   GuildMember,
   MatchedAccount,
   resolveAutoRankRows,
+  RuneProfileTimeLimitError,
 } from "./auto-rank-report";
 import { SkipReason } from "./auto-rank-row";
 import { normaliseRsn } from "./normalise-rsn";
@@ -477,10 +478,42 @@ describe("resolveAutoRankRows", () => {
       fetchWikiSync,
     });
 
+    // No Clog is checked too, as the RuneProfile fallback comes after WikiSync
     expect(fetchWikiSync.mock.calls.map(([rsn]) => rsn).sort()).toEqual([
       "Iron Tyson",
       "Lvl Three",
+      "No Clog",
     ]);
+  });
+
+  it("skips with its own reason once the RuneProfile time limit is reached", async () => {
+    const accounts = [...linkedAccounts, account("No Clog")];
+    const row = findRow(
+      await resolve({
+        accounts,
+        fetchRuneProfileCollectionLog: () => Promise.reject(new RuneProfileTimeLimitError()),
+      }),
+      "No Clog",
+    );
+
+    expectSkipped(row, "RuneProfile time limit");
+  });
+
+  it("only looks up RuneProfile for members who could otherwise be ranked", async () => {
+    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) => Promise.resolve(null));
+    const accounts = [...linkedAccounts, account("No Clog")];
+
+    const row = findRow(
+      await resolve({
+        accounts,
+        fetchWikiSync: () => Promise.resolve(null),
+        fetchRuneProfileCollectionLog,
+      }),
+      "No Clog",
+    );
+
+    expectSkipped(row, "Missing WikiSync");
+    expect(fetchRuneProfileCollectionLog).not.toHaveBeenCalled();
   });
 
   it("fetches WikiSync using the account's RSN", async () => {

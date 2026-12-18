@@ -5,7 +5,12 @@ import { fetchNotableItems } from "../data-sources/fetch-notable-items";
 import { getCaIdMap } from "../data-sources/fetch-player-details/get-combat-achievement-id-map";
 import { getPreviouslyEligibleItems } from "../utils/get-previously-eligible-items";
 import { getCombatAchievementTierThresholds } from "../data-sources/fetch-player-details/get-combat-achievement-tier-thresholds";
-import { AutoRankRow, MatchedAccount, resolveAutoRankRows } from "./auto-rank-report";
+import {
+  AutoRankRow,
+  MatchedAccount,
+  resolveAutoRankRows,
+  RuneProfileTimeLimitError,
+} from "./auto-rank-report";
 import { fetchTempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { fetchGuildMembers } from "./data-sources/fetch-guild-members";
 import { fetchClanMemberList } from "./data-sources/fetch-clan-member-list";
@@ -65,6 +70,11 @@ export interface AutoRankReport {
 
 // Stay under RuneProfile's limits of 30/min without an API key and 120/min with one
 const runeProfileRequestsPerMinute = serverConstants.runeProfile.apiKey ? 100 : 25;
+/**
+ * Both routes that build the report have a 300s limit. RuneProfile lookups stop starting after
+ * this, so a long queue of them can't cut the report off. Members left are skipped with a reason.
+ */
+const runeProfileTimeBudgetMs = 200_000;
 
 export async function buildAutoRankReport({
   onProgress,
@@ -72,6 +82,14 @@ export async function buildAutoRankReport({
   /** Called as each member is resolved */
   onProgress?: (completed: number, total: number) => void;
 } = {}): Promise<AutoRankReport> {
+  const runeProfileDeadline = Date.now() + runeProfileTimeBudgetMs;
+
+  function assertRuneProfileTimeLeft() {
+    if (Date.now() > runeProfileDeadline) {
+      throw new RuneProfileTimeLimitError();
+    }
+  }
+
   const [temple, clanMembers, guildMembers, accounts, notableItems, knownCombatAchievementIds] =
     await Promise.all([
       fetchTempleGroupData(),
@@ -90,8 +108,16 @@ export async function buildAutoRankReport({
     clanMembers,
     guildMembers,
     fetchWikiSync: (rsn) => fetchWikiSyncData(rsn),
-    fetchRuneProfileCollectionLog: (rsn) =>
-      limitRuneProfile(() => requestRuneProfileCollectionLog(rsn)),
+    fetchRuneProfileCollectionLog: (rsn) => {
+      assertRuneProfileTimeLeft();
+
+      // Checked again once the rate limiter lets the request start
+      return limitRuneProfile(() => {
+        assertRuneProfileTimeLeft();
+
+        return requestRuneProfileCollectionLog(rsn);
+      });
+    },
     notableItems,
     knownCombatAchievementIds,
     onProgress,

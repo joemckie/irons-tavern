@@ -29,6 +29,17 @@ export interface MatchedAccount {
   previouslyEligibleItems: Set<string>;
 }
 
+/**
+ * Thrown by `fetchRuneProfileCollectionLog` once the report has spent its RuneProfile time budget,
+ * so the report finishes inside the function's time limit.
+ */
+export class RuneProfileTimeLimitError extends Error {
+  constructor() {
+    super("RuneProfile time limit reached");
+    this.name = "RuneProfileTimeLimitError";
+  }
+}
+
 // WikiSync rate limits bursts (429s seen at 10 concurrent requests)
 const wikiSyncConcurrency = 5;
 
@@ -150,25 +161,6 @@ export async function resolveAutoRankRows({
         clanMember?.rank ?? (matches.length === 1 ? (account?.rank ?? undefined) : undefined);
       const row: AutoRankRow = { rsn, currentRank };
 
-      let runeProfileCollectionLog: RuneProfileCollectionLog | null = null;
-
-      if (!collectionLogMember) {
-        try {
-          runeProfileCollectionLog = await fetchRuneProfileCollectionLog(
-            account?.name ?? clanMember?.rsn ?? rsn,
-          );
-        } catch (error) {
-          // A rate limit or outage is not the same as the member having no collection log
-          Sentry.captureException(error, { tags: { rsn } });
-
-          return skip(row, "RuneProfile unavailable");
-        }
-      }
-
-      if (!collectionLogMember && !runeProfileCollectionLog) {
-        return skip(row, "Missing collection log");
-      }
-
       if (matches.length > 1) {
         return skip(row, "Ambiguous");
       }
@@ -243,6 +235,30 @@ export async function resolveAutoRankRows({
 
         if (!memberInfo) {
           return skip(knownRow, "Missing Temple stats");
+        }
+
+        // RuneProfile is rate limited, so only members who could otherwise be ranked are looked up
+        let runeProfileCollectionLog: RuneProfileCollectionLog | null = null;
+
+        if (!collectionLogMember) {
+          try {
+            runeProfileCollectionLog = await fetchRuneProfileCollectionLog(
+              account?.name ?? clanMember?.rsn ?? rsn,
+            );
+          } catch (error) {
+            if (error instanceof RuneProfileTimeLimitError) {
+              return skip(knownRow, "RuneProfile time limit");
+            }
+
+            // A rate limit or outage is not the same as the member having no collection log
+            Sentry.captureException(error, { tags: { rsn } });
+
+            return skip(knownRow, "RuneProfile unavailable");
+          }
+
+          if (!runeProfileCollectionLog) {
+            return skip(knownRow, "Missing collection log");
+          }
         }
 
         const verified = await buildVerifiedRankInput({

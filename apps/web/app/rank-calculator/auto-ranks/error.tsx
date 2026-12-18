@@ -16,6 +16,12 @@ export default function AutoRanksError({
         <Callout.Text>
           The report couldn&apos;t be built. No ranks are shown when any data source fails.
         </Callout.Text>
+        {/* Server errors only carry a digest, but errors from the report stream have a message */}
+        {!error.digest && error.message && (
+          <Callout.Text>
+            <Text size="1">{error.message}</Text>
+          </Callout.Text>
+        )}
         {error.digest && (
           <Callout.Text>
             <Text size="1">Error reference: {error.digest}</Text>

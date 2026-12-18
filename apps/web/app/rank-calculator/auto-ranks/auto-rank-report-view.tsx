@@ -42,17 +42,30 @@ export function AutoRankReportView() {
     const controller = new AbortController();
 
     async function load() {
-      for await (const event of readEvents(
-        await fetch("/api/auto-ranks", { signal: controller.signal }),
-      )) {
-        if (event.type === "progress") {
-          setProgress({ completed: event.completed, total: event.total });
-        } else if (event.type === "result") {
-          setRows(event.rows);
-        } else {
-          throw new Error("The auto-rank report failed");
+      const response = await fetch("/api/auto-ranks", { signal: controller.signal });
+
+      try {
+        for await (const event of readEvents(response)) {
+          if (event.type === "progress") {
+            setProgress({ completed: event.completed, total: event.total });
+          } else if (event.type === "result") {
+            setRows(event.rows);
+
+            return;
+          } else {
+            throw new Error("The report failed on the server. Check Sentry for details.");
+          }
+        }
+      } catch (error) {
+        if (controller.signal.aborted || !(error instanceof TypeError)) {
+          throw error;
         }
       }
+
+      // The stream ended, or was cut off, without a result
+      throw new Error(
+        "The report was cut off before it finished, most likely by the server's time limit.",
+      );
     }
 
     load().catch((error: unknown) => {

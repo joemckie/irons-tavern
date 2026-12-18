@@ -6,6 +6,7 @@ import type { PlayerRankInput } from "../utils/calculators/calculate-player-rank
 export const SkipReason = z.enum([
   "Missing collection log",
   "RuneProfile unavailable",
+  "RuneProfile time limit",
   "Missing Temple stats",
   "Missing join date",
   "Ambiguous",
