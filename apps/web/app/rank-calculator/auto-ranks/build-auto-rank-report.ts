@@ -66,7 +66,12 @@ export interface AutoRankReport {
 // Stay under RuneProfile's limits of 30/min without an API key and 120/min with one
 const runeProfileRequestsPerMinute = serverConstants.runeProfile.apiKey ? 100 : 25;
 
-export async function buildAutoRankReport(): Promise<AutoRankReport> {
+export async function buildAutoRankReport({
+  onProgress,
+}: {
+  /** Called as each member is resolved */
+  onProgress?: (completed: number, total: number) => void;
+} = {}): Promise<AutoRankReport> {
   const [temple, clanMembers, guildMembers, accounts, notableItems, knownCombatAchievementIds] =
     await Promise.all([
       fetchTempleGroupData(),
@@ -89,6 +94,7 @@ export async function buildAutoRankReport(): Promise<AutoRankReport> {
       limitRuneProfile(() => requestRuneProfileCollectionLog(rsn)),
     notableItems,
     knownCombatAchievementIds,
+    onProgress,
   });
 
   return { rows, notableItems };

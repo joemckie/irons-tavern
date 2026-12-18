@@ -110,6 +110,7 @@ export async function resolveAutoRankRows({
   fetchRuneProfileCollectionLog,
   notableItems,
   knownCombatAchievementIds,
+  onProgress,
 }: {
   temple: TempleGroupData;
   accounts: MatchedAccount[];
@@ -123,6 +124,8 @@ export async function resolveAutoRankRows({
   notableItems: [string, ItemCategory][];
   /** Every combat achievement ID the wiki knows about */
   knownCombatAchievementIds: Set<number>;
+  /** Called after each member is resolved, including skipped members */
+  onProgress?: (completed: number, total: number) => void;
 }): Promise<AutoRankRow[]> {
   assertNotableItemPoints(notableItems);
 
@@ -131,8 +134,13 @@ export async function resolveAutoRankRows({
   const guildMembersById = new Map(guildMembers.map((member) => [member.id, member]));
   const guildMembersByNickname = indexGuildMembersByNickname(guildMembers);
 
+  const groupMembers = collectGroupMembers(temple);
+  let completed = 0;
+
+  onProgress?.(completed, groupMembers.length);
+
   return mapWithConcurrency(
-    collectGroupMembers(temple),
+    groupMembers,
     wikiSyncConcurrency,
     async ({ key, rsn, memberInfo, collectionLogMember }): Promise<AutoRankRow> => {
       const matches = accountsByRsn.get(key) ?? [];
@@ -274,5 +282,6 @@ export async function resolveAutoRankRows({
         return skip(knownRow, "Error");
       }
     },
+    () => onProgress?.(++completed, groupMembers.length),
   );
 }

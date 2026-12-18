@@ -62,4 +62,12 @@ describe("mapWithConcurrency", () => {
   it("returns an empty array for no items", async () => {
     await expect(mapWithConcurrency([], 10, () => Promise.resolve(1))).resolves.toEqual([]);
   });
+
+  it("calls onItemComplete once per item", async () => {
+    const onItemComplete = jest.fn();
+
+    await mapWithConcurrency([1, 2, 3], 2, (n) => Promise.resolve(n), onItemComplete);
+
+    expect(onItemComplete).toHaveBeenCalledTimes(3);
+  });
 });

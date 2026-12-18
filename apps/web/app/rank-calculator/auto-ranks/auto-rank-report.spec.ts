@@ -128,6 +128,16 @@ describe("resolveAutoRankRows", () => {
     ]);
   });
 
+  it("reports progress for every member, including skipped ones", async () => {
+    const onProgress = jest.fn();
+
+    const rows = await resolve({ onProgress });
+
+    expect(onProgress).toHaveBeenCalledTimes(rows.length + 1);
+    expect(onProgress.mock.calls[0]).toEqual([0, rows.length]);
+    expect(onProgress.mock.calls.at(-1)).toEqual([rows.length, rows.length]);
+  });
+
   it("uses Temple's capitalised name when available", async () => {
     const rows = await resolve();
 
