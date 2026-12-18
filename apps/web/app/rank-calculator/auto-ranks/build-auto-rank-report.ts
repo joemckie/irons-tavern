@@ -5,10 +5,18 @@ import { fetchNotableItems } from "../data-sources/fetch-notable-items";
 import { getCaIdMap } from "../data-sources/fetch-player-details/get-combat-achievement-id-map";
 import { getPreviouslyEligibleItems } from "../utils/get-previously-eligible-items";
 import { getCombatAchievementTierThresholds } from "../data-sources/fetch-player-details/get-combat-achievement-tier-thresholds";
-import { AutoRankRow, MatchedAccount, resolveAutoRankRows } from "./auto-rank-report";
+import {
+  AutoRankRow,
+  MatchedAccount,
+  resolveAutoRankRows,
+  RuneProfileTimeLimitError,
+} from "./auto-rank-report";
 import { fetchTempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { fetchGuildMembers } from "./data-sources/fetch-guild-members";
 import { fetchClanMemberList } from "./data-sources/fetch-clan-member-list";
+import { requestRuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
+import { createRateLimiter } from "../utils/create-rate-limiter";
+import { serverConstants } from "@/config/constants.server";
 import { fetchWikiSyncData } from "./data-sources/fetch-wikisync-data";
 
 /**
@@ -23,18 +31,15 @@ async function fetchMatchedAccounts(): Promise<MatchedAccount[]> {
       { populate: ["user", "draftRankSubmission", "rankSubmissions"] },
     );
 
-    return accounts.map(
-      ({ id, name, joinDate, rank, user, draftRankSubmission, rankSubmissions }) => ({
-        id,
-        name,
-        joinDate,
-        rank: rank ?? null,
-        discordId: user.discordId,
-        discordName: user.name,
-        draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
-        previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
-      }),
-    );
+    return accounts.map(({ id, name, rank, user, draftRankSubmission, rankSubmissions }) => ({
+      id,
+      name,
+      rank: rank ?? null,
+      discordId: user.discordId,
+      discordName: user.name,
+      draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
+      previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
+    }));
   });
 }
 
@@ -60,7 +65,28 @@ export interface AutoRankReport {
   notableItems: [string, ItemCategory][];
 }
 
-export async function buildAutoRankReport(): Promise<AutoRankReport> {
+// Stay under RuneProfile's limits of 30/min without an API key and 120/min with one
+const runeProfileRequestsPerMinute = serverConstants.runeProfile.apiKey ? 100 : 25;
+/**
+ * Both routes that build the report have a 300s limit. RuneProfile lookups stop starting after
+ * this, so a long queue of them can't cut the report off. Members left are skipped with a reason.
+ */
+const runeProfileTimeBudgetMs = 200_000;
+
+export async function buildAutoRankReport({
+  onProgress,
+}: {
+  /** Called as each member is resolved */
+  onProgress?: (completed: number, total: number) => void;
+} = {}): Promise<AutoRankReport> {
+  const runeProfileDeadline = Date.now() + runeProfileTimeBudgetMs;
+
+  function assertRuneProfileTimeLeft() {
+    if (Date.now() > runeProfileDeadline) {
+      throw new RuneProfileTimeLimitError();
+    }
+  }
+
   const [temple, clanMembers, guildMembers, accounts, notableItems, knownCombatAchievementIds] =
     await Promise.all([
       fetchTempleGroupData(),
@@ -71,14 +97,27 @@ export async function buildAutoRankReport(): Promise<AutoRankReport> {
       fetchKnownCombatAchievementIds(),
     ]);
 
+  const limitRuneProfile = createRateLimiter(runeProfileRequestsPerMinute);
+
   const rows = await resolveAutoRankRows({
     temple,
     accounts,
     clanMembers,
     guildMembers,
     fetchWikiSync: (rsn) => fetchWikiSyncData(rsn),
+    fetchRuneProfileCollectionLog: (rsn) => {
+      assertRuneProfileTimeLeft();
+
+      // Checked again once the rate limiter lets the request start
+      return limitRuneProfile(() => {
+        assertRuneProfileTimeLeft();
+
+        return requestRuneProfileCollectionLog(rsn);
+      });
+    },
     notableItems,
     knownCombatAchievementIds,
+    onProgress,
   });
 
   return { rows, notableItems };

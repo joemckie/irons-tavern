@@ -1,11 +1,14 @@
+import type { CollectionLogSource } from "./build-verified-rank-input";
 import { z } from "zod";
 import type { Rank } from "@/config/enums";
 import type { PlayerRankInput } from "../utils/calculators/calculate-player-rank";
 
 export const SkipReason = z.enum([
   "Missing collection log",
+  "RuneProfile unavailable",
+  "RuneProfile time limit",
   "Missing Temple stats",
-  "Missing join date",
+  "Not in clan",
   "Ambiguous",
   "Not in Discord",
   "Non-standard structure",
@@ -37,6 +40,8 @@ export interface AutoRankRow {
     input: PlayerRankInput;
     /** Temple's group collection log count is behind the hiscores count */
     isTempleCollectionLogOutdated: boolean;
+    /** RuneProfile is only used when Temple has no collection log for the member */
+    collectionLogSource: CollectionLogSource;
   };
   skipReason?: SkipReason;
 }
@@ -54,5 +59,4 @@ export interface GuildMember {
   /** Server nickname, which is expected to be the member's RSN */
   nick: string | null;
   roles: Set<string>;
-  joinedAt: Date | null;
 }

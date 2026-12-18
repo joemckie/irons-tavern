@@ -6,6 +6,11 @@ const ClientConfigSchema = z.object({
   temple: z.object({
     baseUrl: z.literal("https://templeosrs.com"),
   }),
+  runeProfile: z.object({
+    baseUrl: z.literal("https://runeprofile.com"),
+    apiBaseUrl: z.literal("https://api.runeprofile.com/v1"),
+    userAgent: z.literal("Irons-Tavern-Rank-Calculator (Discord @joemckie)"),
+  }),
   ranks: z.object({
     leaders: z.array(Rank).nonempty(),
     unranked: Rank,
@@ -27,6 +32,11 @@ export const clientConstants = ClientConfigSchema.parse({
   publicUrl: process.env.NEXT_PUBLIC_URL,
   temple: {
     baseUrl: "https://templeosrs.com",
+  },
+  runeProfile: {
+    baseUrl: "https://runeprofile.com",
+    apiBaseUrl: "https://api.runeprofile.com/v1",
+    userAgent: "Irons-Tavern-Rank-Calculator (Discord @joemckie)",
   },
   ranks: {
     leaders: ["Owner", "Deputy Owner", "Artisan"],

@@ -22,6 +22,7 @@ export function ModerationCard() {
   const {
     hasTemplePlayerStats,
     hasTempleCollectionLog,
+    hasRuneProfileCollectionLog,
     hasWikiSyncData,
     isModerator,
     actionedByUsername,
@@ -45,6 +46,11 @@ export function ModerationCard() {
     [
       "TempleOSRS collection log",
       getDataSourceStatus(hasTempleCollectionLog, isTempleCollectionLogOutdated),
+    ],
+    // RuneProfile is only used when Temple has no collection log, so the outdated flag applies to one source at most
+    [
+      "RuneProfile collection log",
+      getDataSourceStatus(hasRuneProfileCollectionLog, isTempleCollectionLogOutdated),
     ],
     ["WikiSync data", getDataSourceStatus(hasWikiSyncData)],
   ] as const;

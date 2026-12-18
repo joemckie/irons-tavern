@@ -22,6 +22,7 @@ const RankSubmissionMetadataSchema = defineEntity({
     actionedBy: p.string().nullable(),
     hasTemplePlayerStats: p.boolean(),
     hasTempleCollectionLog: p.boolean(),
+    hasRuneProfileCollectionLog: p.boolean(),
     isTempleCollectionLogOutdated: p.boolean(),
     hasWikiSyncData: p.boolean(),
     automaticApproval: p.boolean().nullable(),

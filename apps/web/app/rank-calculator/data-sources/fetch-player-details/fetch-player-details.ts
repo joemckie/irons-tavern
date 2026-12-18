@@ -19,6 +19,7 @@ import { calculateEfficiencyData } from "./utils/calculate-efficiency-data";
 import { RankCalculatorSchema } from "../../[player]/submit-rank-calculator-validation";
 import { validatePlayerExists } from "../../players/validation/player-validation";
 import { fetchTemplePlayerCollectionLog } from "./fetch-temple-collection-log";
+import { fetchRuneProfileCollectionLog } from "./fetch-runeprofile-collection-log";
 import { fetchTempleConstants } from "./fetch-temple-constants";
 import { mergeTzhaarCapes } from "./utils/merge-tzhaar-capes";
 import { fetchUserDiscordRoles } from "../fetch-user-discord-roles";
@@ -29,6 +30,8 @@ export interface PlayerDetailsResponse extends Omit<RankCalculatorSchema, "rank"
   currentRank?: Rank;
   hasTemplePlayerStats: boolean;
   hasTempleCollectionLog: boolean;
+  /** Only true when Temple had no collection log and RuneProfile was used instead */
+  hasRuneProfileCollectionLog: boolean;
   hasWikiSyncData: boolean;
   hasThirdPartyData: boolean;
   isTempleCollectionLogOutdated: boolean;
@@ -79,6 +82,7 @@ export async function fetchPlayerDetails(
     proofLink: null,
     hasTemplePlayerStats: false,
     hasTempleCollectionLog: false,
+    hasRuneProfileCollectionLog: false,
     hasWikiSyncData: false,
     hasThirdPartyData: false,
     isTempleCollectionLogOutdated: false,
@@ -140,12 +144,19 @@ export async function fetchPlayerDetails(
       fetchUserDiscordRoles(userId),
     ]);
 
-    const hasThirdPartyData = Boolean(wikiSyncData ?? templePlayerStats ?? templeCollectionLog);
+    // RuneProfile is only a fallback for when TempleOSRS has no collection log for the player
+    const runeProfileCollectionLog = templeCollectionLog
+      ? null
+      : await fetchRuneProfileCollectionLog(player);
+    const collectionLog = templeCollectionLog ?? runeProfileCollectionLog;
+
+    const hasThirdPartyData = Boolean(wikiSyncData ?? templePlayerStats ?? collectionLog);
 
     Sentry.setTags({
       "has-wikisync-data": !!wikiSyncData,
       "has-temple-data": !!templePlayerStats,
       "has-temple-collection-log-data": !!templeCollectionLog,
+      "has-runeprofile-collection-log-data": !!runeProfileCollectionLog,
       "has-saved-data": !!savedData,
       "has-third-party-data": hasThirdPartyData,
     });
@@ -169,8 +180,7 @@ export async function fetchPlayerDetails(
     } = templePlayerStats ?? {};
     const { ehb, ehp } = calculateEfficiencyData(templePlayerStats);
 
-    const { total_collections_finished: templeCollectionLogCount = null } =
-      templeCollectionLog ?? {};
+    const { total_collections_finished: templeCollectionLogCount = null } = collectionLog ?? {};
 
     const isTempleCollectionLogOutdated =
       templeCollectionLogCount && hiscoresCollectionLogCount
@@ -178,7 +188,7 @@ export async function fetchPlayerDetails(
         : false;
 
     const collectionLogItems =
-      templeCollectionLog?.items.reduce(
+      collectionLog?.items.reduce(
         (acc, { name, count }) => ({
           ...acc,
           [normaliseEntityName(name)]: count,
@@ -221,7 +231,9 @@ export async function fetchPlayerDetails(
       savedData?.proofLink ??
       (templeCollectionLog
         ? `${clientConstants.temple.baseUrl}/player/collection-log.php?player=${player}`
-        : null);
+        : runeProfileCollectionLog
+          ? `${clientConstants.runeProfile.baseUrl}/${encodeURIComponent(player)}`
+          : null);
 
     const hasMaxCape = totalLevel === maximumTotalLevel;
 
@@ -268,6 +280,7 @@ export async function fetchPlayerDetails(
         hasMaxCape: (hasMaxCape || savedData?.hasMaxCape) ?? false,
         hasTemplePlayerStats: !!templePlayerStats,
         hasTempleCollectionLog: !!templeCollectionLog,
+        hasRuneProfileCollectionLog: !!runeProfileCollectionLog,
         hasWikiSyncData: !!wikiSyncData,
         hasThirdPartyData,
         isTempleCollectionLogOutdated,

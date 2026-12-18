@@ -47,6 +47,7 @@ function row(rsn: string): AutoRankRow {
     verified: {
       input: { totalLevel: 2000 } as never,
       isTempleCollectionLogOutdated: false,
+      collectionLogSource: "TempleOSRS",
     },
   };
 }
@@ -199,6 +200,7 @@ it("creates applications and reports each outcome", async () => {
       thirdPartyData: {
         hasTemplePlayerStats: true,
         hasTempleCollectionLog: true,
+        hasRuneProfileCollectionLog: false,
         hasWikiSyncData: true,
         isTempleCollectionLogOutdated: false,
       },

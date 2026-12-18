@@ -24,6 +24,7 @@ import {
   GuildMember,
   MatchedAccount,
   resolveAutoRankRows,
+  RuneProfileTimeLimitError,
 } from "./auto-rank-report";
 import { SkipReason } from "./auto-rank-row";
 import { normaliseRsn } from "./normalise-rsn";
@@ -52,7 +53,6 @@ const notableItems: [string, ItemCategory][] = [
 function account(name: string, overrides: Partial<MatchedAccount> = {}): MatchedAccount {
   return {
     name,
-    joinDate: new Date("2023-01-01"),
     rank: "Dragon",
     id: `account-${normaliseRsn(name)}`,
     discordId: `discord-${normaliseRsn(name)}`,
@@ -69,10 +69,15 @@ function clanMember(rsn: string, overrides: Partial<ClanListMember> = {}): ClanL
   return { rsn, rank: "Rune", joinDate: new Date("2022-06-01"), ...overrides };
 }
 
-const clanMembers = [clanMember("Iron Tyson"), clanMember("Uim Fixture"), clanMember("Lvl Three")];
+const clanMembers = [
+  clanMember("Iron Tyson"),
+  clanMember("Uim Fixture"),
+  clanMember("Lvl Three"),
+  clanMember("No Clog"),
+];
 
 function guildMember(id: string, overrides: Partial<GuildMember> = {}): GuildMember {
-  return { id, nick: null, roles: new Set(), joinedAt: new Date("2020-01-01"), ...overrides };
+  return { id, nick: null, roles: new Set(), ...overrides };
 }
 
 function guildFor(accounts: MatchedAccount[]) {
@@ -88,6 +93,7 @@ function resolve(overrides: Partial<Parameters<typeof resolveAutoRankRows>[0]> =
     clanMembers,
     guildMembers: guildFor(accounts),
     fetchWikiSync: () => Promise.resolve(wikiSyncData),
+    fetchRuneProfileCollectionLog: () => Promise.resolve(null),
     notableItems,
     knownCombatAchievementIds: new Set(wikiSyncData.combat_achievements),
     ...overrides,
@@ -127,6 +133,16 @@ describe("resolveAutoRankRows", () => {
     ]);
   });
 
+  it("reports progress for every member, including skipped ones", async () => {
+    const onProgress = jest.fn();
+
+    const rows = await resolve({ onProgress });
+
+    expect(onProgress).toHaveBeenCalledTimes(rows.length + 1);
+    expect(onProgress.mock.calls[0]).toEqual([0, rows.length]);
+    expect(onProgress.mock.calls.at(-1)).toEqual([rows.length, rows.length]);
+  });
+
   it("uses Temple's capitalised name when available", async () => {
     const rows = await resolve();
 
@@ -140,9 +156,46 @@ describe("resolveAutoRankRows", () => {
     expectSkipped(findRow(await resolve({ accounts }), "No Clog"), "Missing collection log");
   });
 
+  it("falls back to RuneProfile for members missing from the group collection log", async () => {
+    const accounts = [...linkedAccounts, account("No Clog")];
+    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) =>
+      Promise.resolve({
+        total_collections_finished: 10,
+        items: [{ name: "Tanzanite fang", count: 1 }],
+      }),
+    );
+
+    const row = findRow(await resolve({ accounts, fetchRuneProfileCollectionLog }), "No Clog");
+
+    expect(fetchRuneProfileCollectionLog.mock.calls.map(([rsn]) => rsn)).toEqual(["No Clog"]);
+    expect(row.skipReason).toBeUndefined();
+    expect(row.verified?.collectionLogSource).toBe("RuneProfile");
+  });
+
+  it("skips, rather than reporting no collection log, when RuneProfile is unavailable", async () => {
+    const accounts = [...linkedAccounts, account("No Clog")];
+
+    expectSkipped(
+      findRow(
+        await resolve({
+          accounts,
+          fetchRuneProfileCollectionLog: () => Promise.reject(new Error("429")),
+        }),
+        "No Clog",
+      ),
+      "RuneProfile unavailable",
+    );
+  });
+
   it("keeps the current rank on members missing from the group collection log", async () => {
-    const accounts = [...linkedAccounts, account("No Clog", { rank: "Gold" })];
-    const row = findRow(await resolve({ accounts }), "No Clog");
+    const accounts = [...linkedAccounts, account("No Clog")];
+    const row = findRow(
+      await resolve({
+        accounts,
+        clanMembers: [...clanMembers, clanMember("No Clog", { rank: "Gold" })],
+      }),
+      "No Clog",
+    );
 
     expect(row.currentRank).toBe("Gold");
   });
@@ -205,38 +258,48 @@ describe("resolveAutoRankRows", () => {
     expect(findRow(rows, "Iron Tyson").currentRank).toBe("Helper");
   });
 
-  it("falls back to the account's rank when the member isn't in the clan export", async () => {
+  it("skips members who have left the clan, keeping the account's rank for reference", async () => {
     const rows = await resolve({
-      accounts: [account("Iron Tyson", { rank: "Deputy Owner" })],
+      accounts: [account("Iron Tyson", { rank: "Gold" })],
       clanMembers: [],
     });
+    const row = findRow(rows, "Iron Tyson");
 
-    expectSkipped(findRow(rows, "Iron Tyson"), "Staff / non-standard rank");
+    expectSkipped(row, "Not in clan");
+    expect(row.currentRank).toBe("Gold");
   });
 
-  it("takes the join date from the clan export over the account", async () => {
-    const fromExport = findRow(
-      await resolve({
-        accounts: [account("Iron Tyson", { joinDate: new Date("2025-11-01") })],
-        clanMembers: [clanMember("Iron Tyson", { joinDate: new Date("2021-05-26") })],
-      }),
-      "Iron Tyson",
-    );
-    const fromAccount = findRow(
-      await resolve({
-        accounts: [account("Iron Tyson", { joinDate: new Date("2021-05-26") })],
-        clanMembers: [],
-      }),
-      "Iron Tyson",
-    );
-
-    expect(fromExport.totalPoints).toBe(fromAccount.totalPoints);
-  });
-
-  it("skips unlinked members missing from the clan export", async () => {
+  it("skips unlinked members who have left the clan", async () => {
     const rows = await resolve({ accounts: [], clanMembers: [] });
 
-    expectSkipped(findRow(rows, "Iron Tyson"), "Missing join date");
+    expectSkipped(findRow(rows, "Iron Tyson"), "Not in clan");
+  });
+
+  it("does not look anything up for members who have left the clan", async () => {
+    const fetchWikiSync = jest.fn((_rsn: string) => Promise.resolve(wikiSyncData));
+    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) => Promise.resolve(null));
+
+    await resolve({ clanMembers: [], fetchWikiSync, fetchRuneProfileCollectionLog });
+
+    expect(fetchWikiSync).not.toHaveBeenCalled();
+    expect(fetchRuneProfileCollectionLog).not.toHaveBeenCalled();
+  });
+
+  it("takes the join date from the clan export", async () => {
+    const early = findRow(
+      await resolve({
+        clanMembers: [clanMember("Iron Tyson", { joinDate: new Date("2019-01-01") })],
+      }),
+      "Iron Tyson",
+    );
+    const late = findRow(
+      await resolve({
+        clanMembers: [clanMember("Iron Tyson", { joinDate: new Date("2026-12-01") })],
+      }),
+      "Iron Tyson",
+    );
+
+    expect(early.totalPoints).not.toBe(late.totalPoints);
   });
 
   it("scores previously eligible items for linked accounts", async () => {
@@ -316,28 +379,6 @@ describe("resolveAutoRankRows", () => {
     );
 
     expect(row).toMatchObject({ discordId: "owner", discordMatchedBy: "Account" });
-  });
-
-  it("falls back to the Discord join date for nickname matches missing from the clan export", async () => {
-    const joinedAt = new Date("2021-05-26");
-    const fromDiscord = findRow(
-      await resolve({
-        accounts: [],
-        clanMembers: [],
-        guildMembers: [guildMember("tyson-id", { nick: "Iron Tyson", joinedAt })],
-      }),
-      "Iron Tyson",
-    );
-    const fromExport = findRow(
-      await resolve({
-        accounts: [],
-        clanMembers: [clanMember("Iron Tyson", { joinDate: joinedAt })],
-      }),
-      "Iron Tyson",
-    );
-
-    expect(fromDiscord.skipReason).toBeUndefined();
-    expect(fromDiscord.totalPoints).toBe(fromExport.totalPoints);
   });
 
   it("skips a linked account whose Discord user left the server", async () => {
@@ -431,14 +472,47 @@ describe("resolveAutoRankRows", () => {
         clanMember("Iron Tyson"),
         clanMember("Uim Fixture", { rank: "Deputy Owner" }),
         clanMember("Lvl Three"),
+        clanMember("No Clog"),
       ],
       fetchWikiSync,
     });
 
+    // No Clog is checked too, as the RuneProfile fallback comes after WikiSync
     expect(fetchWikiSync.mock.calls.map(([rsn]) => rsn).sort()).toEqual([
       "Iron Tyson",
       "Lvl Three",
+      "No Clog",
     ]);
+  });
+
+  it("skips with its own reason once the RuneProfile time limit is reached", async () => {
+    const accounts = [...linkedAccounts, account("No Clog")];
+    const row = findRow(
+      await resolve({
+        accounts,
+        fetchRuneProfileCollectionLog: () => Promise.reject(new RuneProfileTimeLimitError()),
+      }),
+      "No Clog",
+    );
+
+    expectSkipped(row, "RuneProfile time limit");
+  });
+
+  it("only looks up RuneProfile for members who could otherwise be ranked", async () => {
+    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) => Promise.resolve(null));
+    const accounts = [...linkedAccounts, account("No Clog")];
+
+    const row = findRow(
+      await resolve({
+        accounts,
+        fetchWikiSync: () => Promise.resolve(null),
+        fetchRuneProfileCollectionLog,
+      }),
+      "No Clog",
+    );
+
+    expectSkipped(row, "Missing WikiSync");
+    expect(fetchRuneProfileCollectionLog).not.toHaveBeenCalled();
   });
 
   it("fetches WikiSync using the account's RSN", async () => {
@@ -498,18 +572,12 @@ describe("resolveAutoRankRows", () => {
       hasDiscordRoles: true,
       discordMatchedBy: "Account",
       accountId: "account-iron tyson",
-      verified: { input: verified.input, isTempleCollectionLogOutdated: false },
+      verified: {
+        input: verified.input,
+        isTempleCollectionLogOutdated: false,
+        collectionLogSource: "TempleOSRS",
+      },
     });
-  });
-
-  it("treats a member with no current rank as a rank up", async () => {
-    const row = findRow(
-      await resolve({ accounts: [account("Iron Tyson", { rank: null })], clanMembers: [] }),
-      "Iron Tyson",
-    );
-
-    expect(row.currentRank).toBeUndefined();
-    expect(row.isRankUp).toBe(true);
   });
 
   it("marks a member as Error when WikiSync has a combat achievement the wiki doesn't know", async () => {

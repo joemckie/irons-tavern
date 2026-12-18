@@ -18,12 +18,11 @@ export async function fetchGuildMembers(): Promise<GuildMember[]> {
       query: new URLSearchParams({ limit: String(pageSize), ...(after && { after }) }),
     })) as APIGuildMember[];
 
-    for (const { user, nick, roles, joined_at: joinedAt } of page) {
+    for (const { user, nick, roles } of page) {
       members.push({
         id: user.id,
         nick: nick ?? null,
         roles: new Set(roles),
-        joinedAt: joinedAt ? new Date(joinedAt) : null,
       });
     }
 

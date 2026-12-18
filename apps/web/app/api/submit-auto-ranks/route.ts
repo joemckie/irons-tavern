@@ -51,7 +51,8 @@ async function submitCandidate(
       diff: emptyDiff,
       thirdPartyData: {
         hasTemplePlayerStats: true,
-        hasTempleCollectionLog: true,
+        hasTempleCollectionLog: verified.collectionLogSource === "TempleOSRS",
+        hasRuneProfileCollectionLog: verified.collectionLogSource === "RuneProfile",
         hasWikiSyncData: true,
         isTempleCollectionLogOutdated: verified.isTempleCollectionLogOutdated,
       },

@@ -11,6 +11,7 @@ type ApplicationSkipReason = AutoRankApplicationSelection["skipped"][number]["re
 const verified = {
   input: {} as PlayerRankInput,
   isTempleCollectionLogOutdated: false,
+  collectionLogSource: "TempleOSRS" as const,
 };
 
 function row(overrides: Partial<AutoRankRow> = {}): AutoRankRow {

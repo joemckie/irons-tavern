@@ -13,6 +13,7 @@ import { Migrator } from "@mikro-orm/migrations";
 import { Migration20261110135542_initial } from "./database/migrations/Migration20261110135542_initial";
 import { Migration20261110141116_rank_calculator } from "./database/migrations/Migration20261110141116_rank_calculator";
 import { Migration20261217000000_auto_rank_applications } from "./database/migrations/Migration20261217000000_auto_rank_applications";
+import { Migration20261218000000_runeprofile_collection_log } from "./database/migrations/Migration20261218000000_runeprofile_collection_log";
 
 export default defineConfig({
   clientUrl: process.env.DATABASE_URL,
@@ -34,6 +35,7 @@ export default defineConfig({
       Migration20261110135542_initial,
       Migration20261110141116_rank_calculator,
       Migration20261217000000_auto_rank_applications,
+      Migration20261218000000_runeprofile_collection_log,
     ],
   },
 });

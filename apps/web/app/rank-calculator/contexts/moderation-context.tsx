@@ -6,6 +6,7 @@ interface ModerationProps extends Pick<
   | "hasTemplePlayerStats"
   | "hasWikiSyncData"
   | "hasTempleCollectionLog"
+  | "hasRuneProfileCollectionLog"
   | "isTempleCollectionLogOutdated"
 > {
   isModerator: boolean;
@@ -16,6 +17,7 @@ const ModerationContext = createContext<ModerationProps>({
   actionedByUsername: "",
   hasTemplePlayerStats: false,
   hasTempleCollectionLog: false,
+  hasRuneProfileCollectionLog: false,
   hasWikiSyncData: false,
   isModerator: false,
   isTempleCollectionLogOutdated: false,
@@ -26,6 +28,7 @@ export function ModerationProvider({
   isModerator,
   hasTemplePlayerStats,
   hasTempleCollectionLog,
+  hasRuneProfileCollectionLog,
   hasWikiSyncData,
   actionedByUsername,
   isTempleCollectionLogOutdated,
@@ -35,6 +38,7 @@ export function ModerationProvider({
       isModerator,
       hasTemplePlayerStats,
       hasTempleCollectionLog,
+      hasRuneProfileCollectionLog,
       hasWikiSyncData,
       actionedByUsername,
       isTempleCollectionLogOutdated,
@@ -42,6 +46,7 @@ export function ModerationProvider({
     [
       isModerator,
       hasTempleCollectionLog,
+      hasRuneProfileCollectionLog,
       hasTemplePlayerStats,
       hasWikiSyncData,
       actionedByUsername,

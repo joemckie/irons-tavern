@@ -241,4 +241,42 @@ describe("buildVerifiedRankInput", () => {
   it("never sets rankStructure other than Standard", async () => {
     expect((await buildInput()).rankStructure).toBe("Standard");
   });
+
+  it("uses the RuneProfile collection log when the member is not in the Temple group log", async () => {
+    const result = await buildVerifiedRankInput(
+      buildArgs({
+        collectionLogMember: undefined,
+        runeProfileCollectionLog: {
+          total_collections_finished: 950,
+          items: [
+            { name: "Tanzanite fang", count: 1 },
+            { name: "Magic fang", count: 0 },
+          ],
+        },
+      }),
+    );
+
+    if (!result.success) {
+      throw new Error(`Expected success, got ${result.reason}`);
+    }
+
+    expect(result.collectionLogSource).toBe("RuneProfile");
+    expect(result.input.collectionLogCount).toBe(950);
+    expect(result.input.acquiredItems[normaliseEntityName("Toxic blowpipe")]).toBe(true);
+    expect(result.input.acquiredItems[normaliseEntityName("Magic fang")]).toBeUndefined();
+  });
+
+  it("prefers the Temple collection log over RuneProfile", async () => {
+    await expect(
+      buildVerifiedRankInput(
+        buildArgs({ runeProfileCollectionLog: { total_collections_finished: 1, items: [] } }),
+      ),
+    ).resolves.toMatchObject({ success: true, collectionLogSource: "TempleOSRS" });
+  });
+
+  it("fails when neither collection log is available", async () => {
+    await expect(
+      buildVerifiedRankInput(buildArgs({ collectionLogMember: undefined })),
+    ).resolves.toEqual({ success: false, reason: "Missing collection log" });
+  });
 });

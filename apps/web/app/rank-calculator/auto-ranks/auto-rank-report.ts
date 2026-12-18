@@ -13,6 +13,7 @@ import { buildVerifiedRankInput } from "./build-verified-rank-input";
 import type { TempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { AutoRankRow, ClanListMember, GuildMember, SkipReason } from "./auto-rank-row";
 import { normaliseRsn } from "./normalise-rsn";
+import type { RuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
 
 export { type AutoRankRow, type ClanListMember, type GuildMember } from "./auto-rank-row";
 
@@ -20,12 +21,22 @@ export interface MatchedAccount {
   /** The `OSRSAccount.id` */
   id: string;
   name: string;
-  joinDate: Date;
   rank: Rank | null;
   discordId: string;
   discordName: string;
   draftRankStructure: RankStructure | null;
   previouslyEligibleItems: Set<string>;
+}
+
+/**
+ * Thrown by `fetchRuneProfileCollectionLog` once the report has spent its RuneProfile time budget,
+ * so the report finishes inside the function's time limit.
+ */
+export class RuneProfileTimeLimitError extends Error {
+  constructor() {
+    super("RuneProfile time limit reached");
+    this.name = "RuneProfileTimeLimitError";
+  }
 }
 
 // WikiSync rate limits bursts (429s seen at 10 concurrent requests)
@@ -106,19 +117,25 @@ export async function resolveAutoRankRows({
   clanMembers,
   guildMembers,
   fetchWikiSync,
+  fetchRuneProfileCollectionLog,
   notableItems,
   knownCombatAchievementIds,
+  onProgress,
 }: {
   temple: TempleGroupData;
   accounts: MatchedAccount[];
-  /** The in-game clan export, the preferred source of current rank and join date */
+  /** The in-game clan export, the source of current rank and join date. Members not in it are skipped. */
   clanMembers: ClanListMember[];
-  /** Only used for Tavern Diary roles and, as a last resort, join dates */
+  /** Only used for Tavern Diary roles */
   guildMembers: GuildMember[];
   fetchWikiSync: (rsn: string) => Promise<WikiSyncResponse | null>;
+  /** Fallback for members missing from the Temple group collection log. Throws on failure. */
+  fetchRuneProfileCollectionLog: (rsn: string) => Promise<RuneProfileCollectionLog | null>;
   notableItems: [string, ItemCategory][];
   /** Every combat achievement ID the wiki knows about */
   knownCombatAchievementIds: Set<number>;
+  /** Called after each member is resolved, including skipped members */
+  onProgress?: (completed: number, total: number) => void;
 }): Promise<AutoRankRow[]> {
   assertNotableItemPoints(notableItems);
 
@@ -127,8 +144,13 @@ export async function resolveAutoRankRows({
   const guildMembersById = new Map(guildMembers.map((member) => [member.id, member]));
   const guildMembersByNickname = indexGuildMembersByNickname(guildMembers);
 
+  const groupMembers = collectGroupMembers(temple);
+  let completed = 0;
+
+  onProgress?.(completed, groupMembers.length);
+
   return mapWithConcurrency(
-    collectGroupMembers(temple),
+    groupMembers,
     wikiSyncConcurrency,
     async ({ key, rsn, memberInfo, collectionLogMember }): Promise<AutoRankRow> => {
       const matches = accountsByRsn.get(key) ?? [];
@@ -138,8 +160,9 @@ export async function resolveAutoRankRows({
         clanMember?.rank ?? (matches.length === 1 ? (account?.rank ?? undefined) : undefined);
       const row: AutoRankRow = { rsn, currentRank };
 
-      if (!collectionLogMember) {
-        return skip(row, "Missing collection log");
+      // Temple can lag behind the clan, and the clan export is the only source of join dates
+      if (!clanMember) {
+        return skip(row, "Not in clan");
       }
 
       if (matches.length > 1) {
@@ -190,14 +213,10 @@ export async function resolveAutoRankRows({
         return skip(knownRow, "Staff / non-standard rank");
       }
 
-      const joinDate = clanMember?.joinDate ?? account?.joinDate ?? guildMember?.joinedAt;
-
-      if (!joinDate) {
-        return skip(knownRow, "Missing join date");
-      }
+      const { joinDate } = clanMember;
 
       try {
-        const wikiSyncData = await fetchWikiSync(account?.name ?? clanMember?.rsn ?? rsn);
+        const wikiSyncData = await fetchWikiSync(account?.name ?? clanMember.rsn);
 
         if (!wikiSyncData) {
           return skip(knownRow, "Missing WikiSync");
@@ -218,9 +237,34 @@ export async function resolveAutoRankRows({
           return skip(knownRow, "Missing Temple stats");
         }
 
+        // RuneProfile is rate limited, so only members who could otherwise be ranked are looked up
+        let runeProfileCollectionLog: RuneProfileCollectionLog | null = null;
+
+        if (!collectionLogMember) {
+          try {
+            runeProfileCollectionLog = await fetchRuneProfileCollectionLog(
+              account?.name ?? clanMember.rsn,
+            );
+          } catch (error) {
+            if (error instanceof RuneProfileTimeLimitError) {
+              return skip(knownRow, "RuneProfile time limit");
+            }
+
+            // A rate limit or outage is not the same as the member having no collection log
+            Sentry.captureException(error, { tags: { rsn } });
+
+            return skip(knownRow, "RuneProfile unavailable");
+          }
+
+          if (!runeProfileCollectionLog) {
+            return skip(knownRow, "Missing collection log");
+          }
+        }
+
         const verified = await buildVerifiedRankInput({
           memberInfo,
           collectionLogMember,
+          runeProfileCollectionLog,
           collectionLogTotal: temple.collectionLog.total_collections_available,
           itemNames: temple.itemNames,
           wikiSyncData,
@@ -245,6 +289,7 @@ export async function resolveAutoRankRows({
           verified: {
             input: verified.input,
             isTempleCollectionLogOutdated: verified.isTempleCollectionLogOutdated,
+            collectionLogSource: verified.collectionLogSource,
           },
         };
       } catch (error) {
@@ -253,5 +298,6 @@ export async function resolveAutoRankRows({
         return skip(knownRow, "Error");
       }
     },
+    () => onProgress?.(++completed, groupMembers.length),
   );
 }

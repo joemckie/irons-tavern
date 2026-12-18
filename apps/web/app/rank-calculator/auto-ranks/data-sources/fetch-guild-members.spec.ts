@@ -70,7 +70,6 @@ describe("fetchGuildMembers", () => {
       id: "3000",
       nick: "Iron Tyson",
       roles: new Set(["role-a", "role-b"]),
-      joinedAt: new Date("2024-01-01T00:00:00.000Z"),
     });
     expect(members.find(({ id }) => id === "3001")).toMatchObject({ nick: null, roles: new Set() });
   });

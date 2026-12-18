@@ -33,6 +33,7 @@ import { sendDiscordMessage } from "./send-discord-message";
 interface ThirdPartyDataFlags {
   hasTemplePlayerStats: boolean;
   hasTempleCollectionLog: boolean;
+  hasRuneProfileCollectionLog: boolean;
   hasWikiSyncData: boolean;
   isTempleCollectionLogOutdated: boolean;
 }
@@ -84,6 +85,7 @@ export async function createRankApplication({
   const {
     hasTemplePlayerStats,
     hasTempleCollectionLog,
+    hasRuneProfileCollectionLog,
     hasWikiSyncData,
     isTempleCollectionLogOutdated,
   } = thirdPartyData;
@@ -137,7 +139,7 @@ export async function createRankApplication({
 
   const isAutoApprovalAvailable =
     data.rankStructure === "Standard" &&
-    hasTempleCollectionLog &&
+    (hasTempleCollectionLog || hasRuneProfileCollectionLog) &&
     hasWikiSyncData &&
     hasTemplePlayerStats &&
     isEmpty(pickBy(diff, (val) => !isEmpty(val)));
@@ -175,6 +177,7 @@ export async function createRankApplication({
         actionedBy: null,
         hasTemplePlayerStats,
         hasTempleCollectionLog,
+        hasRuneProfileCollectionLog,
         hasWikiSyncData,
         isTempleCollectionLogOutdated,
         automaticApproval: null,
