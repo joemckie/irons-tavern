@@ -4,6 +4,7 @@
 
 import { NextRequest } from "next/server";
 import { ActionError } from "@/app/action-error";
+import { withRequestContext } from "@/database/db";
 import { persistPlayerAccount } from "@/app/rank-calculator/players/utils/persist-player-account";
 import { assertUniquePlayerRecord } from "@/app/rank-calculator/players/validation/assert-unique-player-record";
 import { validatePlayerExists } from "@/app/rank-calculator/players/validation/player-validation";
@@ -18,17 +19,24 @@ jest.mock("../../rank-calculator/players/validation/assert-unique-player-record"
 jest.mock("../../rank-calculator/players/validation/player-validation", () => ({
   validatePlayerExists: jest.fn(),
 }));
+jest.mock("../../../database/db", () => ({
+  withRequestContext: jest.fn((cb: () => Promise<unknown>) => cb()),
+}));
 jest.mock("@sentry/nextjs");
 
 const validBody = { rsn: "Zezima", discordId: "123", userName: "joe" };
 
-function request(body: unknown, token: string | null = "test-cron-secret") {
+function request(body: unknown, token: string | null = "test-bot-secret") {
   return new NextRequest("https://localhost/api/add-player", {
     method: "POST",
     headers: token === null ? {} : { authorization: `Bearer ${token}` },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -88,4 +96,23 @@ it("passes through joinDate and isMobileOnly", async () => {
   expect(persistPlayerAccount).toHaveBeenCalledWith(
     expect.objectContaining({ joinDate: new Date("2024-01-02T00:00:00.000Z"), isMobileOnly: true }),
   );
+});
+
+it("checks and persists the account inside a request context", async () => {
+  let isInContext = false;
+  jest.mocked(withRequestContext).mockImplementationOnce(async (cb) => {
+    isInContext = true;
+    try {
+      return await cb(undefined as never);
+    } finally {
+      isInContext = false;
+    }
+  });
+  jest.mocked(assertUniquePlayerRecord).mockImplementation(() => Promise.resolve(isInContext));
+  jest.mocked(persistPlayerAccount).mockImplementation(() => {
+    expect(isInContext).toBe(true);
+    return Promise.resolve({ playerName: "Zezima" });
+  });
+
+  expect((await POST(request(validBody))).status).toBe(201);
 });
