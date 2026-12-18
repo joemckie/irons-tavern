@@ -31,18 +31,15 @@ async function fetchMatchedAccounts(): Promise<MatchedAccount[]> {
       { populate: ["user", "draftRankSubmission", "rankSubmissions"] },
     );
 
-    return accounts.map(
-      ({ id, name, joinDate, rank, user, draftRankSubmission, rankSubmissions }) => ({
-        id,
-        name,
-        joinDate,
-        rank: rank ?? null,
-        discordId: user.discordId,
-        discordName: user.name,
-        draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
-        previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
-      }),
-    );
+    return accounts.map(({ id, name, rank, user, draftRankSubmission, rankSubmissions }) => ({
+      id,
+      name,
+      rank: rank ?? null,
+      discordId: user.discordId,
+      discordName: user.name,
+      draftRankStructure: draftRankSubmission?.data.rankStructure ?? null,
+      previouslyEligibleItems: getPreviouslyEligibleItems(rankSubmissions.getItems()),
+    }));
   });
 }
 

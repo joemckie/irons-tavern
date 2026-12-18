@@ -25,8 +25,9 @@ export default async function AutoRanksPage() {
         Ranks are only calculated for members with a verified collection log (TempleOSRS, or
         RuneProfile when TempleOSRS has none), TempleOSRS stats and WikiSync data, using the
         Standard rank structure. Draft submissions are never used. Join dates and current ranks come
-        from the in-game clan export. Tavern Diary bonuses come from Discord roles, found through a
-        linked account or an exact server nickname.
+        from the in-game clan export, and members missing from it are marked as not in the clan.
+        Tavern Diary bonuses come from Discord roles, found through a linked account or an exact
+        server nickname.
       </Text>
       <AutoRankReportView />
     </Flex>

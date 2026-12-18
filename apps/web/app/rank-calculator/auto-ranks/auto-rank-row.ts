@@ -8,7 +8,7 @@ export const SkipReason = z.enum([
   "RuneProfile unavailable",
   "RuneProfile time limit",
   "Missing Temple stats",
-  "Missing join date",
+  "Not in clan",
   "Ambiguous",
   "Not in Discord",
   "Non-standard structure",
@@ -59,5 +59,4 @@ export interface GuildMember {
   /** Server nickname, which is expected to be the member's RSN */
   nick: string | null;
   roles: Set<string>;
-  joinedAt: Date | null;
 }

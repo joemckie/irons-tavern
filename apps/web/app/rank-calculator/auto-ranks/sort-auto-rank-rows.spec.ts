@@ -46,7 +46,7 @@ describe("summariseAutoRankRows", () => {
       "RuneProfile unavailable": 0,
       "RuneProfile time limit": 0,
       "Missing Temple stats": 0,
-      "Missing join date": 0,
+      "Not in clan": 0,
       Ambiguous: 2,
       "Not in Discord": 1,
       "Non-standard structure": 0,

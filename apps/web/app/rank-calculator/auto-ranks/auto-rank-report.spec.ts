@@ -53,7 +53,6 @@ const notableItems: [string, ItemCategory][] = [
 function account(name: string, overrides: Partial<MatchedAccount> = {}): MatchedAccount {
   return {
     name,
-    joinDate: new Date("2023-01-01"),
     rank: "Dragon",
     id: `account-${normaliseRsn(name)}`,
     discordId: `discord-${normaliseRsn(name)}`,
@@ -70,10 +69,15 @@ function clanMember(rsn: string, overrides: Partial<ClanListMember> = {}): ClanL
   return { rsn, rank: "Rune", joinDate: new Date("2022-06-01"), ...overrides };
 }
 
-const clanMembers = [clanMember("Iron Tyson"), clanMember("Uim Fixture"), clanMember("Lvl Three")];
+const clanMembers = [
+  clanMember("Iron Tyson"),
+  clanMember("Uim Fixture"),
+  clanMember("Lvl Three"),
+  clanMember("No Clog"),
+];
 
 function guildMember(id: string, overrides: Partial<GuildMember> = {}): GuildMember {
-  return { id, nick: null, roles: new Set(), joinedAt: new Date("2020-01-01"), ...overrides };
+  return { id, nick: null, roles: new Set(), ...overrides };
 }
 
 function guildFor(accounts: MatchedAccount[]) {
@@ -184,8 +188,14 @@ describe("resolveAutoRankRows", () => {
   });
 
   it("keeps the current rank on members missing from the group collection log", async () => {
-    const accounts = [...linkedAccounts, account("No Clog", { rank: "Gold" })];
-    const row = findRow(await resolve({ accounts }), "No Clog");
+    const accounts = [...linkedAccounts, account("No Clog")];
+    const row = findRow(
+      await resolve({
+        accounts,
+        clanMembers: [...clanMembers, clanMember("No Clog", { rank: "Gold" })],
+      }),
+      "No Clog",
+    );
 
     expect(row.currentRank).toBe("Gold");
   });
@@ -248,38 +258,48 @@ describe("resolveAutoRankRows", () => {
     expect(findRow(rows, "Iron Tyson").currentRank).toBe("Helper");
   });
 
-  it("falls back to the account's rank when the member isn't in the clan export", async () => {
+  it("skips members who have left the clan, keeping the account's rank for reference", async () => {
     const rows = await resolve({
-      accounts: [account("Iron Tyson", { rank: "Deputy Owner" })],
+      accounts: [account("Iron Tyson", { rank: "Gold" })],
       clanMembers: [],
     });
+    const row = findRow(rows, "Iron Tyson");
 
-    expectSkipped(findRow(rows, "Iron Tyson"), "Staff / non-standard rank");
+    expectSkipped(row, "Not in clan");
+    expect(row.currentRank).toBe("Gold");
   });
 
-  it("takes the join date from the clan export over the account", async () => {
-    const fromExport = findRow(
-      await resolve({
-        accounts: [account("Iron Tyson", { joinDate: new Date("2025-11-01") })],
-        clanMembers: [clanMember("Iron Tyson", { joinDate: new Date("2021-05-26") })],
-      }),
-      "Iron Tyson",
-    );
-    const fromAccount = findRow(
-      await resolve({
-        accounts: [account("Iron Tyson", { joinDate: new Date("2021-05-26") })],
-        clanMembers: [],
-      }),
-      "Iron Tyson",
-    );
-
-    expect(fromExport.totalPoints).toBe(fromAccount.totalPoints);
-  });
-
-  it("skips unlinked members missing from the clan export", async () => {
+  it("skips unlinked members who have left the clan", async () => {
     const rows = await resolve({ accounts: [], clanMembers: [] });
 
-    expectSkipped(findRow(rows, "Iron Tyson"), "Missing join date");
+    expectSkipped(findRow(rows, "Iron Tyson"), "Not in clan");
+  });
+
+  it("does not look anything up for members who have left the clan", async () => {
+    const fetchWikiSync = jest.fn((_rsn: string) => Promise.resolve(wikiSyncData));
+    const fetchRuneProfileCollectionLog = jest.fn((_rsn: string) => Promise.resolve(null));
+
+    await resolve({ clanMembers: [], fetchWikiSync, fetchRuneProfileCollectionLog });
+
+    expect(fetchWikiSync).not.toHaveBeenCalled();
+    expect(fetchRuneProfileCollectionLog).not.toHaveBeenCalled();
+  });
+
+  it("takes the join date from the clan export", async () => {
+    const early = findRow(
+      await resolve({
+        clanMembers: [clanMember("Iron Tyson", { joinDate: new Date("2019-01-01") })],
+      }),
+      "Iron Tyson",
+    );
+    const late = findRow(
+      await resolve({
+        clanMembers: [clanMember("Iron Tyson", { joinDate: new Date("2026-12-01") })],
+      }),
+      "Iron Tyson",
+    );
+
+    expect(early.totalPoints).not.toBe(late.totalPoints);
   });
 
   it("scores previously eligible items for linked accounts", async () => {
@@ -359,28 +379,6 @@ describe("resolveAutoRankRows", () => {
     );
 
     expect(row).toMatchObject({ discordId: "owner", discordMatchedBy: "Account" });
-  });
-
-  it("falls back to the Discord join date for nickname matches missing from the clan export", async () => {
-    const joinedAt = new Date("2021-05-26");
-    const fromDiscord = findRow(
-      await resolve({
-        accounts: [],
-        clanMembers: [],
-        guildMembers: [guildMember("tyson-id", { nick: "Iron Tyson", joinedAt })],
-      }),
-      "Iron Tyson",
-    );
-    const fromExport = findRow(
-      await resolve({
-        accounts: [],
-        clanMembers: [clanMember("Iron Tyson", { joinDate: joinedAt })],
-      }),
-      "Iron Tyson",
-    );
-
-    expect(fromDiscord.skipReason).toBeUndefined();
-    expect(fromDiscord.totalPoints).toBe(fromExport.totalPoints);
   });
 
   it("skips a linked account whose Discord user left the server", async () => {
@@ -474,6 +472,7 @@ describe("resolveAutoRankRows", () => {
         clanMember("Iron Tyson"),
         clanMember("Uim Fixture", { rank: "Deputy Owner" }),
         clanMember("Lvl Three"),
+        clanMember("No Clog"),
       ],
       fetchWikiSync,
     });
@@ -579,16 +578,6 @@ describe("resolveAutoRankRows", () => {
         collectionLogSource: "TempleOSRS",
       },
     });
-  });
-
-  it("treats a member with no current rank as a rank up", async () => {
-    const row = findRow(
-      await resolve({ accounts: [account("Iron Tyson", { rank: null })], clanMembers: [] }),
-      "Iron Tyson",
-    );
-
-    expect(row.currentRank).toBeUndefined();
-    expect(row.isRankUp).toBe(true);
   });
 
   it("marks a member as Error when WikiSync has a combat achievement the wiki doesn't know", async () => {

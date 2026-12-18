@@ -21,7 +21,6 @@ export interface MatchedAccount {
   /** The `OSRSAccount.id` */
   id: string;
   name: string;
-  joinDate: Date;
   rank: Rank | null;
   discordId: string;
   discordName: string;
@@ -125,9 +124,9 @@ export async function resolveAutoRankRows({
 }: {
   temple: TempleGroupData;
   accounts: MatchedAccount[];
-  /** The in-game clan export, the preferred source of current rank and join date */
+  /** The in-game clan export, the source of current rank and join date. Members not in it are skipped. */
   clanMembers: ClanListMember[];
-  /** Only used for Tavern Diary roles and, as a last resort, join dates */
+  /** Only used for Tavern Diary roles */
   guildMembers: GuildMember[];
   fetchWikiSync: (rsn: string) => Promise<WikiSyncResponse | null>;
   /** Fallback for members missing from the Temple group collection log. Throws on failure. */
@@ -160,6 +159,11 @@ export async function resolveAutoRankRows({
       const currentRank =
         clanMember?.rank ?? (matches.length === 1 ? (account?.rank ?? undefined) : undefined);
       const row: AutoRankRow = { rsn, currentRank };
+
+      // Temple can lag behind the clan, and the clan export is the only source of join dates
+      if (!clanMember) {
+        return skip(row, "Not in clan");
+      }
 
       if (matches.length > 1) {
         return skip(row, "Ambiguous");
@@ -209,14 +213,10 @@ export async function resolveAutoRankRows({
         return skip(knownRow, "Staff / non-standard rank");
       }
 
-      const joinDate = clanMember?.joinDate ?? account?.joinDate ?? guildMember?.joinedAt;
-
-      if (!joinDate) {
-        return skip(knownRow, "Missing join date");
-      }
+      const { joinDate } = clanMember;
 
       try {
-        const wikiSyncData = await fetchWikiSync(account?.name ?? clanMember?.rsn ?? rsn);
+        const wikiSyncData = await fetchWikiSync(account?.name ?? clanMember.rsn);
 
         if (!wikiSyncData) {
           return skip(knownRow, "Missing WikiSync");
@@ -243,7 +243,7 @@ export async function resolveAutoRankRows({
         if (!collectionLogMember) {
           try {
             runeProfileCollectionLog = await fetchRuneProfileCollectionLog(
-              account?.name ?? clanMember?.rsn ?? rsn,
+              account?.name ?? clanMember.rsn,
             );
           } catch (error) {
             if (error instanceof RuneProfileTimeLimitError) {
