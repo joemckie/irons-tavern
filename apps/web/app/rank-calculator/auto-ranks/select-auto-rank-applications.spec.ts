@@ -33,7 +33,6 @@ function history(overrides: Partial<ApplicationHistory> = {}): ApplicationHistor
   return {
     accountRank: null,
     hasPendingSubmission: false,
-    latestStandardSubmissionRank: null,
     ...overrides,
   };
 }
@@ -44,7 +43,8 @@ function select(
   limit = 25,
   accountId = "account-1",
 ) {
-  return selectAutoRankApplications(rows, new Map([[accountId, entry]]), limit);
+  // A null entry means the account's history couldn't be loaded
+  return selectAutoRankApplications(rows, new Map(entry ? [[accountId, entry]] : []), limit);
 }
 
 describe("selectAutoRankApplications", () => {
@@ -72,7 +72,6 @@ describe("selectAutoRankApplications", () => {
     ["Not linked", { discordMatchedBy: "Nickname" }, history()],
     ["History unavailable", {}, null],
     ["Pending application", {}, history({ hasPendingSubmission: true })],
-    ["Already applied", {}, history({ latestStandardSubmissionRank: "Expert" })],
     [
       "Rank already held",
       { currentRank: "Expert", calculatedRank: "Knight" },
@@ -136,12 +135,6 @@ describe("selectAutoRankApplications", () => {
     ];
 
     expect(select(rows).candidates).toHaveLength(1);
-  });
-
-  it("selects when the latest submission was for a lower rank", () => {
-    const result = select([row()], history({ latestStandardSubmissionRank: "Striker" }));
-
-    expect(result.candidates).toHaveLength(1);
   });
 
   it("flags the limit only when candidates exceed it", () => {

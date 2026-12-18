@@ -47,8 +47,8 @@ The cron entry in `vercel.json` lands separately, after a production dry run (se
   - only rank-ups on linked accounts (`discordMatchedBy === "Account"`);
   - linked accounts whose Discord user isn't in the server get the new report skip reason "Not in Discord", which also shows on the page;
   - skip if the account has a Pending submission;
-  - skip if the account's latest Standard submission, recalculated with the current points config, is the same or a higher rank;
   - skip if the higher of the clan export rank and `OSRSAccount.rank` is already the same or higher.
+  - Past applications don't decide the current rank. Only the Pending check and permanent unlocks (previously eligible items) use them. An automatic application is always eligible for auto-approval, so a rejected one isn't a case to handle.
 - **Limit**: if more than 25 members are eligible (`?max=<n>` overrides), nothing is created, Sentry gets an error-level message, and the response lists the eligible members.
 - **Dry run**: `?dry_run=true` writes nothing, posts nothing, takes no lock and doesn't check in.
 - **Response**: every run returns a JSON summary of created, skipped and failed applications, with reasons. A failure for one member goes to Sentry and doesn't stop the run.

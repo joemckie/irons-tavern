@@ -71,14 +71,8 @@ beforeEach(() => {
     .mockResolvedValue({ rows: [row("a"), row("b")], notableItems: [] });
   jest.mocked(fetchApplicationHistory).mockResolvedValue(
     new Map([
-      [
-        "account-a",
-        { accountRank: "Steel", hasPendingSubmission: false, latestStandardSubmissionRank: null },
-      ],
-      [
-        "account-b",
-        { accountRank: "Steel", hasPendingSubmission: false, latestStandardSubmissionRank: null },
-      ],
+      ["account-a", { accountRank: "Steel", hasPendingSubmission: false }],
+      ["account-b", { accountRank: "Steel", hasPendingSubmission: false }],
     ]),
   );
   jest.mocked(createRankApplication).mockResolvedValue({
