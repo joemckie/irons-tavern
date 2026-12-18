@@ -1,4 +1,4 @@
-import type { CollectionLogSource } from "./build-verified-rank-input";
+import type { AchievementDataSource, CollectionLogSource } from "./build-verified-rank-input";
 import { z } from "zod";
 import type { Rank } from "@/config/enums";
 import type { PlayerRankInput } from "../utils/calculators/calculate-player-rank";
@@ -42,6 +42,8 @@ export interface AutoRankRow {
     isTempleCollectionLogOutdated: boolean;
     /** RuneProfile is only used when Temple has no collection log for the member */
     collectionLogSource: CollectionLogSource;
+    /** RuneProfile is only used when the member has no WikiSync data */
+    achievementDataSource: AchievementDataSource;
   };
   skipReason?: SkipReason;
 }

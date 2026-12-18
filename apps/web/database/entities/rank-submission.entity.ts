@@ -25,6 +25,7 @@ const RankSubmissionMetadataSchema = defineEntity({
     hasRuneProfileCollectionLog: p.boolean(),
     isTempleCollectionLogOutdated: p.boolean(),
     hasWikiSyncData: p.boolean(),
+    hasRuneProfileAchievementData: p.boolean(),
     automaticApproval: p.boolean().nullable(),
     source: p.enum(() => RankSubmissionSource.enum),
   },

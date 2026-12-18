@@ -5,6 +5,7 @@ interface ModerationProps extends Pick<
   RankSubmissionMetadata,
   | "hasTemplePlayerStats"
   | "hasWikiSyncData"
+  | "hasRuneProfileAchievementData"
   | "hasTempleCollectionLog"
   | "hasRuneProfileCollectionLog"
   | "isTempleCollectionLogOutdated"
@@ -19,6 +20,7 @@ const ModerationContext = createContext<ModerationProps>({
   hasTempleCollectionLog: false,
   hasRuneProfileCollectionLog: false,
   hasWikiSyncData: false,
+  hasRuneProfileAchievementData: false,
   isModerator: false,
   isTempleCollectionLogOutdated: false,
 });
@@ -30,6 +32,7 @@ export function ModerationProvider({
   hasTempleCollectionLog,
   hasRuneProfileCollectionLog,
   hasWikiSyncData,
+  hasRuneProfileAchievementData,
   actionedByUsername,
   isTempleCollectionLogOutdated,
 }: PropsWithChildren<ModerationProps>) {
@@ -40,6 +43,7 @@ export function ModerationProvider({
       hasTempleCollectionLog,
       hasRuneProfileCollectionLog,
       hasWikiSyncData,
+      hasRuneProfileAchievementData,
       actionedByUsername,
       isTempleCollectionLogOutdated,
     }),
@@ -49,6 +53,7 @@ export function ModerationProvider({
       hasRuneProfileCollectionLog,
       hasTemplePlayerStats,
       hasWikiSyncData,
+      hasRuneProfileAchievementData,
       actionedByUsername,
       isTempleCollectionLogOutdated,
     ],

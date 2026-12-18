@@ -35,6 +35,7 @@ interface ThirdPartyDataFlags {
   hasTempleCollectionLog: boolean;
   hasRuneProfileCollectionLog: boolean;
   hasWikiSyncData: boolean;
+  hasRuneProfileAchievementData: boolean;
   isTempleCollectionLogOutdated: boolean;
 }
 
@@ -87,6 +88,7 @@ export async function createRankApplication({
     hasTempleCollectionLog,
     hasRuneProfileCollectionLog,
     hasWikiSyncData,
+    hasRuneProfileAchievementData,
     isTempleCollectionLogOutdated,
   } = thirdPartyData;
   const { rank, totalPoints } = calculatePlayerRank(data, notableItems);
@@ -140,7 +142,7 @@ export async function createRankApplication({
   const isAutoApprovalAvailable =
     data.rankStructure === "Standard" &&
     (hasTempleCollectionLog || hasRuneProfileCollectionLog) &&
-    hasWikiSyncData &&
+    (hasWikiSyncData || hasRuneProfileAchievementData) &&
     hasTemplePlayerStats &&
     isEmpty(pickBy(diff, (val) => !isEmpty(val)));
 
@@ -179,6 +181,7 @@ export async function createRankApplication({
         hasTempleCollectionLog,
         hasRuneProfileCollectionLog,
         hasWikiSyncData,
+        hasRuneProfileAchievementData,
         isTempleCollectionLogOutdated,
         automaticApproval: null,
         source,

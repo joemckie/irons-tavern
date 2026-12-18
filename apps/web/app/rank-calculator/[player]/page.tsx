@@ -44,6 +44,7 @@ export default async function RankCalculatorPage({
     currentRank,
     hasTemplePlayerStats,
     hasWikiSyncData,
+    hasRuneProfileAchievementData,
     hasThirdPartyData,
     hasTempleCollectionLog,
     hasRuneProfileCollectionLog,
@@ -66,7 +67,7 @@ export default async function RankCalculatorPage({
         collectionLogNotFound:
           !isMobileOnly && !hasTempleCollectionLog && !hasRuneProfileCollectionLog,
         templeCollectionLogOutdated: !isMobileOnly && isTempleCollectionLogOutdated,
-        wikiSyncNotFound: !isMobileOnly && !hasWikiSyncData,
+        wikiSyncNotFound: !isMobileOnly && !hasWikiSyncData && !hasRuneProfileAchievementData,
       }}
       itemList={Object.entries(notableItemList)}
     />

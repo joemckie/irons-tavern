@@ -48,6 +48,7 @@ function row(rsn: string): AutoRankRow {
       input: { totalLevel: 2000 } as never,
       isTempleCollectionLogOutdated: false,
       collectionLogSource: "TempleOSRS",
+      achievementDataSource: "WikiSync",
     },
   };
 }
@@ -202,6 +203,7 @@ it("creates applications and reports each outcome", async () => {
         hasTempleCollectionLog: true,
         hasRuneProfileCollectionLog: false,
         hasWikiSyncData: true,
+        hasRuneProfileAchievementData: false,
         isTempleCollectionLogOutdated: false,
       },
     }),

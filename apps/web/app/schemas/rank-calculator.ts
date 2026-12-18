@@ -46,6 +46,7 @@ export const RankSubmissionMetadata = z.object({
   hasRuneProfileCollectionLog: z.boolean(),
   isTempleCollectionLogOutdated: z.boolean(),
   hasWikiSyncData: z.boolean(),
+  hasRuneProfileAchievementData: z.boolean(),
   automaticApproval: z.boolean().nullable(),
   source: RankSubmissionSource,
 });

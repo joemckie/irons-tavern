@@ -19,7 +19,8 @@ import { calculateEfficiencyData } from "./utils/calculate-efficiency-data";
 import { RankCalculatorSchema } from "../../[player]/submit-rank-calculator-validation";
 import { validatePlayerExists } from "../../players/validation/player-validation";
 import { fetchTemplePlayerCollectionLog } from "./fetch-temple-collection-log";
-import { fetchRuneProfileCollectionLog } from "./fetch-runeprofile-collection-log";
+import { fetchRuneProfileProfile } from "./fetch-runeprofile-profile";
+import { playerProgressFromWikiSync } from "./player-progress";
 import { fetchTempleConstants } from "./fetch-temple-constants";
 import { mergeTzhaarCapes } from "./utils/merge-tzhaar-capes";
 import { fetchUserDiscordRoles } from "../fetch-user-discord-roles";
@@ -33,6 +34,8 @@ export interface PlayerDetailsResponse extends Omit<RankCalculatorSchema, "rank"
   /** Only true when Temple had no collection log and RuneProfile was used instead */
   hasRuneProfileCollectionLog: boolean;
   hasWikiSyncData: boolean;
+  /** Only true when WikiSync had no data and RuneProfile's quests, diaries and combat achievements were used instead */
+  hasRuneProfileAchievementData: boolean;
   hasThirdPartyData: boolean;
   isTempleCollectionLogOutdated: boolean;
   isMobileOnly: boolean;
@@ -84,6 +87,7 @@ export async function fetchPlayerDetails(
     hasTempleCollectionLog: false,
     hasRuneProfileCollectionLog: false,
     hasWikiSyncData: false,
+    hasRuneProfileAchievementData: false,
     hasThirdPartyData: false,
     isTempleCollectionLogOutdated: false,
     isMobileOnly: false,
@@ -144,19 +148,28 @@ export async function fetchPlayerDetails(
       fetchUserDiscordRoles(userId),
     ]);
 
-    // RuneProfile is only a fallback for when TempleOSRS has no collection log for the player
+    // RuneProfile is only a fallback for a missing TempleOSRS collection log or WikiSync data
+    const runeProfile =
+      templeCollectionLog && wikiSyncData
+        ? null
+        : await fetchRuneProfileProfile(player, { includeCombatAchievements: !wikiSyncData });
     const runeProfileCollectionLog = templeCollectionLog
       ? null
-      : await fetchRuneProfileCollectionLog(player);
+      : (runeProfile?.collectionLog ?? null);
+    const runeProfileAchievements = wikiSyncData ? null : (runeProfile?.achievements ?? null);
     const collectionLog = templeCollectionLog ?? runeProfileCollectionLog;
+    const playerProgress = wikiSyncData
+      ? playerProgressFromWikiSync(wikiSyncData)
+      : runeProfileAchievements;
 
-    const hasThirdPartyData = Boolean(wikiSyncData ?? templePlayerStats ?? collectionLog);
+    const hasThirdPartyData = Boolean(playerProgress ?? templePlayerStats ?? collectionLog);
 
     Sentry.setTags({
       "has-wikisync-data": !!wikiSyncData,
       "has-temple-data": !!templePlayerStats,
       "has-temple-collection-log-data": !!templeCollectionLog,
       "has-runeprofile-collection-log-data": !!runeProfileCollectionLog,
+      "has-runeprofile-achievement-data": !!runeProfileAchievements,
       "has-saved-data": !!savedData,
       "has-third-party-data": hasThirdPartyData,
     });
@@ -206,7 +219,7 @@ export async function fetchPlayerDetails(
       hasDizanasQuiver,
       hasAchievementDiaryCape,
     } = await deriveVerifiedAchievements({
-      wikiSyncData,
+      playerProgress,
       collectionLogItems,
       zukKillCount,
     });
@@ -282,6 +295,7 @@ export async function fetchPlayerDetails(
         hasTempleCollectionLog: !!templeCollectionLog,
         hasRuneProfileCollectionLog: !!runeProfileCollectionLog,
         hasWikiSyncData: !!wikiSyncData,
+        hasRuneProfileAchievementData: !!runeProfileAchievements,
         hasThirdPartyData,
         isTempleCollectionLogOutdated,
         isMobileOnly: playerRecord.isMobileOnly,

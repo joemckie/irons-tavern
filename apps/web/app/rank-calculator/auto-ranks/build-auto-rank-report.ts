@@ -14,7 +14,7 @@ import {
 import { fetchTempleGroupData } from "./data-sources/fetch-temple-group-data";
 import { fetchGuildMembers } from "./data-sources/fetch-guild-members";
 import { fetchClanMemberList } from "./data-sources/fetch-clan-member-list";
-import { requestRuneProfileCollectionLog } from "../data-sources/fetch-player-details/fetch-runeprofile-collection-log";
+import { requestRuneProfileProfile } from "../data-sources/fetch-player-details/fetch-runeprofile-profile";
 import { createRateLimiter } from "../utils/create-rate-limiter";
 import { serverConstants } from "@/config/constants.server";
 import { fetchWikiSyncData } from "./data-sources/fetch-wikisync-data";
@@ -105,14 +105,18 @@ export async function buildAutoRankReport({
     clanMembers,
     guildMembers,
     fetchWikiSync: (rsn) => fetchWikiSyncData(rsn),
-    fetchRuneProfileCollectionLog: (rsn) => {
+    fetchRuneProfile: (rsn, { includeCombatAchievements }) => {
       assertRuneProfileTimeLeft();
 
-      // Checked again once the rate limiter lets the request start
-      return limitRuneProfile(() => {
-        assertRuneProfileTimeLeft();
+      return requestRuneProfileProfile(rsn, {
+        includeCombatAchievements,
+        // Each request waits for the rate limiter, and the time limit is checked again once it starts
+        schedule: (request) =>
+          limitRuneProfile(() => {
+            assertRuneProfileTimeLeft();
 
-        return requestRuneProfileCollectionLog(rsn);
+            return request();
+          }),
       });
     },
     notableItems,

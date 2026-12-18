@@ -14,6 +14,7 @@ import { Migration20261110135542_initial } from "./database/migrations/Migration
 import { Migration20261110141116_rank_calculator } from "./database/migrations/Migration20261110141116_rank_calculator";
 import { Migration20261217000000_auto_rank_applications } from "./database/migrations/Migration20261217000000_auto_rank_applications";
 import { Migration20261218000000_runeprofile_collection_log } from "./database/migrations/Migration20261218000000_runeprofile_collection_log";
+import { Migration20261218100000_runeprofile_achievement_data } from "./database/migrations/Migration20261218100000_runeprofile_achievement_data";
 
 export default defineConfig({
   clientUrl: process.env.DATABASE_URL,
@@ -36,6 +37,7 @@ export default defineConfig({
       Migration20261110141116_rank_calculator,
       Migration20261217000000_auto_rank_applications,
       Migration20261218000000_runeprofile_collection_log,
+      Migration20261218100000_runeprofile_achievement_data,
     ],
   },
 });
