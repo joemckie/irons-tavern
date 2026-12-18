@@ -14,6 +14,7 @@ const ServerConfigSchema = z.object({
   }),
   databaseUrl: z.url(),
   cronSecret: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  discordBotSecret: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   discord: z.object({
     token: z.string(),
     guildId: z.string(),
