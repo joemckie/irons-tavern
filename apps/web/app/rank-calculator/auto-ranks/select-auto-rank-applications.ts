@@ -23,6 +23,8 @@ interface SkippedApplication {
   reason: ApplicationSkipReason;
   /** Set for "Rank already held", so the response shows which rank blocked the application */
   ranks?: { inGame: Rank | null; account: Rank | null; calculated: Rank };
+  /** Set for "Multiple linked accounts": the other RSNs linked to the same Discord user */
+  linkedRsns?: string[];
 }
 
 export interface AutoRankApplicationSelection {
@@ -87,10 +89,10 @@ export function selectAutoRankApplications(
   const candidates: AutoRankApplicationCandidate[] = [];
   const skipped: AutoRankApplicationSelection["skipped"] = [];
 
-  const accountLinkCounts = new Map<string, number>();
-  for (const { discordMatchedBy, discordId } of rows) {
+  const linkedRsnsByDiscordId = new Map<string, string[]>();
+  for (const { discordMatchedBy, discordId, rsn } of rows) {
     if (discordMatchedBy === "Account" && discordId) {
-      accountLinkCounts.set(discordId, (accountLinkCounts.get(discordId) ?? 0) + 1);
+      linkedRsnsByDiscordId.set(discordId, [...(linkedRsnsByDiscordId.get(discordId) ?? []), rsn]);
     }
   }
 
@@ -100,26 +102,39 @@ export function selectAutoRankApplications(
       continue;
     }
 
+    const linkedRsns = (linkedRsnsByDiscordId.get(row.discordId ?? "") ?? []).filter(
+      (rsn) => rsn !== row.rsn,
+    );
     const reason = getSkipReason(
       row,
       calculatedRank,
       row.accountId ? history.get(row.accountId) : undefined,
-      (accountLinkCounts.get(row.discordId ?? "") ?? 0) > 1,
+      linkedRsns.length > 0,
     );
+
+    if (reason === "Rank already held") {
+      skipped.push({
+        rsn: row.rsn,
+        reason,
+        ranks: {
+          inGame: row.currentRank ?? null,
+          account: history.get(row.accountId!)?.accountRank ?? null,
+          calculated: calculatedRank,
+        },
+      });
+
+      continue;
+    }
+
+    if (reason === "Multiple linked accounts") {
+      skipped.push({ rsn: row.rsn, reason, linkedRsns });
+
+      continue;
+    }
+
     if (reason) {
-      skipped.push(
-        reason === "Rank already held"
-          ? {
-              rsn: row.rsn,
-              reason,
-              ranks: {
-                inGame: row.currentRank ?? null,
-                account: history.get(row.accountId!)?.accountRank ?? null,
-                calculated: calculatedRank,
-              },
-            }
-          : { rsn: row.rsn, reason },
-      );
+      skipped.push({ rsn: row.rsn, reason });
+
       continue;
     }
 

@@ -125,7 +125,22 @@ describe("selectAutoRankApplications", () => {
     const result = select(rows);
 
     expect(result.candidates).toEqual([]);
-    expect(result.skipped).toEqual([{ rsn: "Main", reason: "Multiple linked accounts" }]);
+    expect(result.skipped).toEqual([
+      { rsn: "Main", reason: "Multiple linked accounts", linkedRsns: ["Alt"] },
+    ]);
+  });
+
+  it("lists every other linked RSN, leaving out ones only matched by nickname", () => {
+    const rows = [
+      row({ rsn: "Main", accountId: "account-1", discordId: "shared" }),
+      row({ rsn: "Alt", accountId: "account-2", discordId: "shared", isRankUp: false }),
+      row({ rsn: "Other Alt", accountId: "account-3", discordId: "shared", isRankUp: false }),
+      row({ rsn: "Nick", discordId: "shared", discordMatchedBy: "Nickname", isRankUp: false }),
+    ];
+
+    expect(select(rows).skipped).toEqual([
+      { rsn: "Main", reason: "Multiple linked accounts", linkedRsns: ["Alt", "Other Alt"] },
+    ]);
   });
 
   it("does not skip users whose Discord IDs are unrelated", () => {
